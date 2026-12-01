@@ -1,0 +1,322 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import {
+  TrendingUp, Target, DollarSign,
+  ArrowUpRight, ChevronRight, Anchor
+} from 'lucide-react';
+import { format, endOfMonth, addMonths, isBefore, isAfter, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+
+interface LucideIconProps {
+  className?: string;
+  strokeWidth?: number;
+  [key: string]: any;
+}
+
+function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zinc-100' }: {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<LucideIconProps>;
+  trend?: string;
+  trendLabel?: string;
+  color?: string;
+}) {
+  return (
+    <div className="card">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="label">{label}</p>
+          <p className={`kpi-value mt-1 ${color}`}>{value}</p>
+          {(trend || trendLabel) && (
+            <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
+              {trend && <span className="font-medium">{trend}</span>}
+              {trendLabel && <span>{trendLabel}</span>}
+            </p>
+          )}
+        </div>
+        <div className="p-2 bg-zinc-800/50 rounded-md">
+          <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UpcomingItem({ date, label, amount, type, href }: {
+  date: string;
+  label: string;
+  amount?: number;
+  type: 'saas' | 'drakkar' | 'financeiro';
+  href?: string;
+}) {
+  const icons = {
+    saas: Target,
+    drakkar: Anchor,
+    financeiro: DollarSign,
+  };
+  const Icon = icons[type];
+
+  return (
+    <a
+      href={href || '#'}
+      className="flex items-center gap-3 px-3 py-2 hover:bg-zinc-800/50 rounded-md transition-colors group"
+    >
+      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/50 rounded-md">
+        <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-zinc-100 truncate">{label}</p>
+        <p className="text-xs text-zinc-500">{format(parseISO(date), 'dd/MM', { locale: ptBR })}</p>
+      </div>
+      {amount !== undefined && (
+        <span className={`tabular-nums text-sm font-medium ${type === 'financeiro' && amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+          {amount > 0 ? '+' : ''}{amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
+        </span>
+      )}
+      <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors" />
+    </a>
+  );
+}
+
+export function Dashboard() {
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [kpis, setKpis] = useState({
+    mrrTarget: 0,
+    pendingTasks: 0,
+    activePipeline: 0,
+    upcomingCommissions: 0,
+    currentBalance: 0,
+    projectedBalance: 0,
+  });
+  const [upcoming, setUpcoming] = useState<{
+    financeiro: Array<{ date: string; label: string; amount: number }>;
+    drakkar: Array<{ date: string; label: string; amount: number }>;
+    saas: Array<{ date: string; label: string }>;
+  }>({ financeiro: [], drakkar: [], saas: [] });
+
+  useEffect(() => {
+    if (!user) return;
+    loadDashboardData();
+  }, [user]);
+
+  const loadDashboardData = async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const today = new Date();
+      const sixtyDaysLater = addMonths(today, 2);
+      const userId = user.id;
+
+      // SaaS Projects & Tasks
+      const [{ data: projects }, { data: tasks }] = await Promise.all([
+        supabase.from('saas_projects').select('mrr_target').eq('user_id', userId).neq('status', 'pausado'),
+        supabase.from('saas_tasks').select('id, project_id, due_date, is_done').eq('user_id', userId).eq('is_done', false),
+      ]);
+
+      const mrrTarget = projects?.reduce((sum, p) => sum + (p.mrr_target || 0), 0) || 0;
+      const pendingTasks = tasks?.length || 0;
+
+      // Upcoming SaaS tasks (next 5)
+      const upcomingSaaS = tasks
+        ?.filter(t => t.due_date && isBefore(parseISO(t.due_date), sixtyDaysLater))
+        .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+        .slice(0, 5)
+        .map(t => ({ date: t.due_date!, label: `Tarefa #${t.id.slice(0, 8)}` })) || [];
+
+      // Drakkar Active Pipeline
+      const { data: activeDeals } = await supabase
+        .from('drakkar_deals')
+        .select('deal_value, currency')
+        .eq('user_id', userId)
+        .in('stage', ['lead', 'proposta', 'negociacao']);
+
+      const activePipeline = activeDeals?.reduce((sum, d) => sum + (d.deal_value || 0), 0) || 0;
+
+      // Upcoming Commissions (next 60 days)
+      const { data: commissions } = await supabase
+        .from('drakkar_commissions')
+        .select('commission_amount, currency, expected_payment_date, deal_id, status')
+        .eq('user_id', userId)
+        .in('status', ['prevista', 'faturada'])
+        .lte('expected_payment_date', format(sixtyDaysLater, 'yyyy-MM-dd'))
+        .gte('expected_payment_date', format(today, 'yyyy-MM-dd'))
+        .order('expected_payment_date', { ascending: true });
+
+      const upcomingCommissions = commissions?.reduce((sum, c) => sum + (c.commission_amount || 0), 0) || 0;
+
+      const upcomingDrakkar = commissions
+        ?.slice(0, 5)
+        .map(c => ({
+          date: c.expected_payment_date,
+          label: `Comissão ${c.deal_id?.slice(0, 8)}`,
+          amount: c.commission_amount
+        })) || [];
+
+      // Financial Settings & Transactions
+      const [{ data: settings }, { data: transactions }] = await Promise.all([
+        supabase.from('financial_settings').select('initial_balance, initial_balance_date').eq('user_id', userId).single(),
+        supabase.from('financial_transactions').select('amount, type, due_date, is_paid, description, category').eq('user_id', userId),
+      ]);
+
+      const initialBalance = settings?.initial_balance || 0;
+
+      // Calculate current realized balance
+      const realizedTransactions = transactions?.filter(t => t.is_paid) || [];
+      const currentRealized = realizedTransactions.reduce((sum, t) =>
+        sum + (t.type === 'entrada' ? t.amount : -t.amount), initialBalance);
+
+      // Calculate projected balance (all transactions up to end of current month)
+      const endOfCurrentMonth = endOfMonth(today);
+      const projectedTransactions = transactions?.filter(t =>
+        isBefore(parseISO(t.due_date), endOfCurrentMonth) || isAfter(parseISO(t.due_date), endOfCurrentMonth) === false
+      ) || [];
+      const projectedBalance = projectedTransactions.reduce((sum, t) =>
+        sum + (t.type === 'entrada' ? t.amount : -t.amount), initialBalance);
+
+      // Upcoming financial transactions (next 5 unpaid)
+      const upcomingFinanceiro = transactions
+        ?.filter(t => !t.is_paid && isBefore(parseISO(t.due_date), sixtyDaysLater))
+        .sort((a, b) => a.due_date.localeCompare(b.due_date))
+        .slice(0, 5)
+        .map(t => ({
+          date: t.due_date,
+          label: t.description,
+          amount: t.type === 'entrada' ? t.amount : -t.amount
+        })) || [];
+
+      setKpis({
+        mrrTarget,
+        pendingTasks,
+        activePipeline,
+        upcomingCommissions,
+        currentBalance: currentRealized,
+        projectedBalance,
+      });
+
+      setUpcoming({
+        financeiro: upcomingFinanceiro,
+        drakkar: upcomingDrakkar,
+        saas: upcomingSaaS,
+      });
+    } catch (error) {
+      console.error('Error loading dashboard:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <svg className="w-8 h-8 text-zinc-500 animate-spin" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" strokeDasharray="62.83" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight text-zinc-100">Dashboard</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">Visão consolidada do seu Command Center</p>
+        </div>
+      </header>
+
+      {/* KPIs Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <KPICard
+          label="MRR Alvo (Ativos)"
+          value={kpis.mrrTarget.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
+          icon={Target}
+          trend={`${kpis.pendingTasks} tarefas`}
+          trendLabel="pendentes"
+        />
+        <KPICard
+          label="Funil Ativo Drakkar"
+          value={kpis.activePipeline.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
+          icon={DollarSign}
+          trend={`${kpis.upcomingCommissions.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}`}
+          trendLabel="comissões 60d"
+        />
+        <KPICard
+          label="Saldo Atual (Realizado)"
+          value={kpis.currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
+          icon={TrendingUp}
+          color={kpis.currentBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+        />
+        <KPICard
+          label="Saldo Projetado (Mês)"
+          value={kpis.projectedBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
+          icon={ArrowUpRight}
+          color={kpis.projectedBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+        />
+      </div>
+
+      {/* Upcoming Sections */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Próximos Vencimentos Financeiros */}
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-zinc-100">Próximos Vencimentos</h2>
+            <a href="/financeiro" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+              Ver todos <ChevronRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="space-y-1">
+            {upcoming.financeiro.length > 0 ? (
+              upcoming.financeiro.map((item, i) => (
+                <UpcomingItem key={i} {...item} type="financeiro" href="/financeiro" />
+              ))
+            ) : (
+              <p className="text-sm text-zinc-500 py-4 text-center">Nenhum vencimento próximo</p>
+            )}
+          </div>
+        </div>
+
+        {/* Próximas Comissões Drakkar */}
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-zinc-100">Próximas Comissões</h2>
+            <a href="/drakkar" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+              Ver todas <ChevronRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="space-y-1">
+            {upcoming.drakkar.length > 0 ? (
+              upcoming.drakkar.map((item, i) => (
+                <UpcomingItem key={i} {...item} type="drakkar" href="/drakkar" />
+              ))
+            ) : (
+              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma comissão prevista</p>
+            )}
+          </div>
+        </div>
+
+        {/* Próximas Tarefas SaaS */}
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-zinc-100">Próximas Tarefas SaaS</h2>
+            <a href="/saas" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+              Ver todas <ChevronRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="space-y-1">
+            {upcoming.saas.length > 0 ? (
+              upcoming.saas.map((item, i) => (
+                <UpcomingItem key={i} {...item} type="saas" href="/saas" />
+              ))
+            ) : (
+              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma tarefa agendada</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
