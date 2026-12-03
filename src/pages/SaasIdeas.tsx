@@ -100,10 +100,10 @@ function Drawer({ isOpen, onClose, title, children, size = 'lg' }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-end">
-      <div className="fixed inset-0 bg-zinc-950/80" onClick={onClose} />
-      <div className={`${sizes[size]} h-full bg-zinc-900 border-l border-zinc-800 flex flex-col overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
+    <div className="fixed inset-0 z-50 flex items-end justify-end pointer-events-none">
+      <div className="fixed inset-0 bg-zinc-950/80 pointer-events-auto" onClick={onClose} />
+      <div className="fixed inset-y-0 right-0 pointer-events-auto z-50 flex flex-col overflow-hidden" style={{ width: sizes[size] }}>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 flex-shrink-0">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
             <X className="w-4 h-4" />
