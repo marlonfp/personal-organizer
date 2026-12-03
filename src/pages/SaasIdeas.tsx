@@ -215,6 +215,7 @@ export function SaasIdeas() {
 
   // Project actions
   const handleCreateProject = async (data: Partial<SaasProject>) => {
+    if ('_cancel' in data) { setProjectDrawer(null); return; }
     if (!user) return;
     const { error } = await supabase.from('saas_projects').insert({
       ...data,
@@ -226,6 +227,7 @@ export function SaasIdeas() {
   };
 
   const handleUpdateProject = async (id: string, data: Partial<SaasProject>) => {
+    if ('_cancel' in data) { setProjectDrawer(null); return; }
     const { error } = await supabase.from('saas_projects').update(data).eq('id', id);
     if (!error) { loadAllData(); setProjectDrawer(null); }
   };
@@ -1190,7 +1192,7 @@ function ProjectForm({ project, onSubmit }: { project: SaasProject; onSubmit: (d
       <Input label="URL do Repositório" type="url" value={form.repo_url} onChange={e => setForm({...form, repo_url: e.target.value})} placeholder="https://github.com/..." />
       <Input label="URL de Deploy" type="url" value={form.deploy_url} onChange={e => setForm({...form, deploy_url: e.target.value})} placeholder="https://vercel.app/..." />
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => setForm({...form})} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as Partial<SaasProject> & { _cancel?: boolean })} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">{project.id ? 'Salvar' : 'Criar'}</button>
       </div>
     </form>
