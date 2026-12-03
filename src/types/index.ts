@@ -50,8 +50,8 @@ export interface DrakkarDeal {
   stage: 'lead' | 'proposta' | 'negociacao' | 'pedido_fechado' | 'perdido';
   deal_value: number | null;
   currency: 'BRL' | 'USD' | 'EUR';
-  commission_rate: number;
-  expected_payment_days: number;
+  commission_rate: number | null;
+  expected_payment_days: number | null;
   closed_at: string | null;
   notes: string | null;
   created_at: string;

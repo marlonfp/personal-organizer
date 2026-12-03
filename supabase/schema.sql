@@ -59,8 +59,8 @@ CREATE TABLE IF NOT EXISTS public.drakkar_deals (
     stage TEXT NOT NULL CHECK (stage IN ('lead', 'proposta', 'negociacao', 'pedido_fechado', 'perdido')) DEFAULT 'lead',
     deal_value NUMERIC(14,2),
     currency TEXT NOT NULL CHECK (currency IN ('BRL', 'USD', 'EUR')) DEFAULT 'BRL',
-    commission_rate NUMERIC(5,2) NOT NULL DEFAULT 5.00,
-    expected_payment_days INT NOT NULL DEFAULT 30,
+    commission_rate NUMERIC(5,2) DEFAULT 5.00,
+    expected_payment_days INT DEFAULT 30,
     closed_at DATE,
     notes TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

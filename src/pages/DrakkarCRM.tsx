@@ -300,6 +300,7 @@ export function DrakkarCRM() {
 
   // Deal actions
   const handleCreateDeal = async (data: Partial<DrakkarDeal>) => {
+    if ('_cancel' in data) { setDealModal(null); return; }
     if (!user) return;
     const { error } = await supabase.from('drakkar_deals').insert({
       ...data,
@@ -313,6 +314,7 @@ export function DrakkarCRM() {
   };
 
   const handleUpdateDeal = async (id: string, data: Partial<DrakkarDeal>) => {
+    if ('_cancel' in data) { setDealModal(null); return; }
     const { error } = await supabase.from('drakkar_deals').update(data).eq('id', id);
     if (!error) { loadData(); setDealModal(null); }
   };
@@ -325,6 +327,7 @@ export function DrakkarCRM() {
 
   // Commission actions
   const handleUpdateCommission = async (id: string, data: Partial<DrakkarCommission>) => {
+    if ('_cancel' in data) { setCommissionModal(null); return; }
     const { error } = await supabase.from('drakkar_commissions').update(data).eq('id', id);
     if (!error) { loadData(); setCommissionModal(null); }
   };
@@ -610,7 +613,7 @@ export function DrakkarCRM() {
         title="Editar Comissão"
         size="md"
       >
-        {commissionModal && <CommissionForm commission={commissionModal} onSubmit={handleUpdateCommission} />}
+        {commissionModal && <CommissionForm commission={commissionModal} onSubmit={handleUpdateCommission} onCancel={() => setCommissionModal(null)} />}
       </Modal>
 
       {/* Launch to Finance Modal */}
@@ -620,7 +623,7 @@ export function DrakkarCRM() {
         title="Lançar Comissão no Financeiro Pessoal"
         size="md"
       >
-        {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} />}
+        {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} onCancel={() => setLaunchToFinance(null)} />}
       </Modal>
 
       {/* Confirm Delete Modal */}
@@ -673,8 +676,8 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       stage: form.stage as any,
       deal_value: form.deal_value ? parseFloat(form.deal_value) : null,
       currency: form.currency as any,
-      commission_rate: parseFloat(form.commission_rate),
-      expected_payment_days: parseInt(form.expected_payment_days),
+      commission_rate: form.commission_rate ? parseFloat(form.commission_rate) : null,
+      expected_payment_days: form.expected_payment_days ? parseInt(form.expected_payment_days) : null,
       notes: form.notes || null,
     });
   };
@@ -714,7 +717,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
 
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">{deal.id ? 'Salvar' : 'Criar'}</button>
       </div>
     </form>
@@ -722,7 +725,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
 }
 
 // Commission Form
-function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommission; onSubmit: (id: string, data: Partial<DrakkarCommission>) => void }) {
+function CommissionForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (id: string, data: Partial<DrakkarCommission>) => void; onCancel: () => void }) {
   const [form, setForm] = useState({
     status: commission.status,
     expected_payment_date: commission.expected_payment_date,
@@ -755,7 +758,7 @@ function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommissio
         <DatePicker label="Data Real do Pagamento" value={form.paid_at} onChange={v => setForm({...form, paid_at: v})} />
       )}
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">Salvar</button>
       </div>
     </form>
@@ -763,7 +766,7 @@ function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommissio
 }
 
 // Launch to Finance Form
-function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarCommission; onSubmit: (commission: DrakkarCommission, amountBRL: number, category: string) => void }) {
+function LaunchToFinanceForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (commission: DrakkarCommission, amountBRL: number, category: string) => void; onCancel: () => void }) {
   const [form, setForm] = useState({
     amount_brl: commission.commission_amount.toString(),
     due_date: commission.expected_payment_date,
@@ -794,7 +797,7 @@ function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarComm
       </p>
 
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">
           <ArrowUpDown className="w-3 h-3" />
           Lançar no Financeiro
