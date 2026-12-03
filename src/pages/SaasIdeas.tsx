@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { DatePicker } from '../components/DatePicker';
 
 const STATUS_OPTIONS: Array<{ value: SaasProject['status']; label: string }> = [
   { value: 'ideia', label: 'Ideia' },
@@ -730,11 +731,11 @@ function ProjectTasksTable({
             >
               {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
-            <input
-              type="date"
+            <DatePicker
               value={quickForm.due_date}
-              onChange={e => setQuickForm({...quickForm, due_date: e.target.value})}
-              className="input w-36"
+              onChange={v => setQuickForm({...quickForm, due_date: v})}
+              placeholder="Vencimento"
+              className="w-36"
             />
             <button type="submit" className="btn-primary whitespace-nowrap">
               <Plus className="w-3 h-3" />
@@ -1238,7 +1239,7 @@ function TaskForm({ task, projects, onSubmit }: { task: SaasTask; projects: Saas
         <Select label="Categoria" options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))} value={form.category} onValueChange={(v: string) => setForm({...form, category: v as 'feature' | 'bug' | 'infra' | 'marketing'})} />
         <Select label="Prioridade" options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))} value={form.priority} onValueChange={(v: string) => setForm({...form, priority: v as 'alta' | 'media' | 'baixa'})} />
       </div>
-      <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} />
+      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} />
       <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
       <label className="flex items-center gap-2 text-sm text-zinc-300">
         <input

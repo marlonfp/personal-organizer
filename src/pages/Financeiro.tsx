@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { format, parseISO, startOfMonth, endOfMonth, addMonths, startOfYear, endOfYear } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { DatePicker } from '../components/DatePicker';
 
 const TRANSACTION_CATEGORIES = [
   'Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação',
@@ -628,7 +629,7 @@ function SettingsForm({ settings, onSubmit }: { settings: FinancialSettings | nu
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <Input label="Saldo Inicial (BRL)" type="number" step="0.01" value={form.initial_balance} onChange={e => setForm({...form, initial_balance: e.target.value})} required />
-      <Input label="Data de Referência" type="date" value={form.initial_balance_date} onChange={e => setForm({...form, initial_balance_date: e.target.value})} required />
+      <DatePicker label="Data de Referência" value={form.initial_balance_date} onChange={v => setForm({...form, initial_balance_date: v})} required />
       <p className="text-xs text-zinc-500">
         O saldo inicial será o ponto de partida para o cálculo do carryover mensal.
         Meses anteriores a esta data terão saldo zero.
@@ -703,7 +704,7 @@ function TransactionForm({ transaction, onSubmit, onCreateRecurring }: {
 
       <div className="grid grid-cols-2 gap-4">
         <Input label="Valor (BRL)" type="number" step="0.01" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} required />
-        <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} required />
+        <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-zinc-300">

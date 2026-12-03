@@ -27,6 +27,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { DatePicker } from '../components/DatePicker';
 
 const STAGES = [
   { value: 'lead', label: 'Lead', icon: Anchor },
@@ -749,9 +750,9 @@ function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommissio
         value={form.status}
         onValueChange={(v: DrakkarCommission['status']) => setForm({...form, status: v})}
       />
-      <Input label="Data Prevista de Pagamento" type="date" value={form.expected_payment_date} onChange={e => setForm({...form, expected_payment_date: e.target.value})} required />
+      <DatePicker label="Data Prevista de Pagamento" value={form.expected_payment_date} onChange={v => setForm({...form, expected_payment_date: v})} required />
       {form.status === 'paga' && (
-        <Input label="Data Real do Pagamento" type="date" value={form.paid_at} onChange={e => setForm({...form, paid_at: e.target.value})} />
+        <DatePicker label="Data Real do Pagamento" value={form.paid_at} onChange={v => setForm({...form, paid_at: v})} />
       )}
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
         <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
@@ -785,7 +786,7 @@ function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarComm
       </div>
 
       <Input label="Valor em BRL" type="number" step="0.01" value={form.amount_brl} onChange={e => setForm({...form, amount_brl: e.target.value})} required />
-      <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} required />
+      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
       <Input label="Categoria" value={form.category} onChange={e => setForm({...form, category: e.target.value})} />
 
       <p className="text-xs text-zinc-500">
