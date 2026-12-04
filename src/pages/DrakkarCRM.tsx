@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import type { DrakkarDeal, DrakkarCommission } from '../types';
+import type { DrakkarDeal, DrakkarCommission, DrakkarDealContact } from '../types';
 import {
   Plus, Trash2, Edit, X,
   Anchor, DollarSign, GripVertical,
   ArrowUpDown, CreditCard, CheckCircle2,
-  FileText, Send, XCircle
+  FileText, Send, XCircle,
+  User, Mail, Phone, Link,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -37,7 +38,6 @@ const STAGES = [
   { value: 'perdido', label: 'Perdido', icon: XCircle },
 ] as const;
 
-const BOAT_MODELS = ['190', '255 CC', '300 CC'];
 const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
 
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -47,7 +47,7 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
     proposta: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
     negociacao: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
     pedido_fechado: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    perdido: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+    perdido: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
     prevista: 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50',
     faturada: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
     paga: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -238,11 +238,8 @@ export function DrakkarCRM() {
     status: '',
     month: '',
   });
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
+  const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -254,13 +251,15 @@ export function DrakkarCRM() {
     setLoading(true);
     try {
       const userId = user.id;
-      const [{ data: dealsData }, { data: commissionsData }] = await Promise.all([
+      const [{ data: dealsData }, { data: commissionsData }, { data: contactsData }] = await Promise.all([
         supabase.from('drakkar_deals').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         supabase.from('drakkar_commissions').select('*').eq('user_id', userId).order('expected_payment_date', { ascending: true }),
+        supabase.from('drakkar_deal_contacts').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       ]);
 
       setDeals(dealsData || []);
       setCommissions(commissionsData || []);
+      setLeadContacts(contactsData || []);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -293,7 +292,7 @@ export function DrakkarCRM() {
       const { error } = await supabase.from('drakkar_deals').update(updatedDeal).eq('id', active.id);
       if (error) {
         console.error('Error updating deal stage:', error);
-        loadData(); // Reload on error
+        loadData();
       }
     }
   };
@@ -353,6 +352,18 @@ export function DrakkarCRM() {
     }
   };
 
+  // Contact actions
+  const handleCreateContact = async (data: Partial<DrakkarDealContact>) => {
+    if ('_cancel' in data) { if (contactForm) setContactForm(null); return; }
+    if (!user) return;
+    const { error } = await supabase.from('drakkar_deal_contacts').insert({
+      ...data,
+      user_id: user.id,
+    } as any);
+    if (!error) { loadData(); if (contactForm) setContactForm(null); }
+  };
+
+
   // Grouped deals by stage
   const dealsByStage = STAGES.reduce((acc, stage) => {
     acc[stage.value] = deals.filter(d => d.stage === stage.value);
@@ -405,7 +416,10 @@ export function DrakkarCRM() {
 
       {/* Kanban Funnel */}
       <DndContext
-        sensors={sensors}
+        sensors={useSensors(
+          useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+          useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+        )}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
       >
@@ -446,6 +460,59 @@ export function DrakkarCRM() {
           </div>
         </SortableContext>
       </DndContext>
+
+      {/* LeadContacts Section */}
+      <div className="card pt-4">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold text-zinc-100">Contatos do Negócio</h2>
+          <button
+            onClick={() => setContactForm({ contact: null, dealId: '' })}
+            className="btn-secondary text-sm gap-1 hover:text-zinc-300"
+          >
+            <User className="w-3 h-3" />
+            Adicionar Contato
+          </button>
+        </div>
+
+        {leadContacts.length === 0 ? (
+          <p className="text-sm text-zinc-500 text-center py-4">Nenhum contato cadastrado para este negócio</p>
+        ) : (
+          <div className="space-y-2">
+            {leadContacts.map((contact) => (
+              <div key={contact.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-zinc-800/50 text-sm">
+                <div className="flex items-center gap-2">
+                  <User className="w-3 h-3 text-zinc-400" />
+                  <span className="font-medium text-zinc-100">{contact.contact_name}</span>
+                </div>
+                {contact.contact_email && (
+                  <span className="text-zinc-400 text-xs ml-2">
+                    <Mail className="w-3 h-3 align-middle" /> {contact.contact_email}
+                  </span>
+                )}
+                {contact.contact_phone && (
+                  <span className="text-zinc-400 text-xs ml-2">
+                    <Phone className="w-3 h-3 align-middle" /> {contact.contact_phone}
+                  </span>
+                )}
+                {contact.role_title && (
+                  <span className="text-zinc-500 text-xs ml-2">
+                    <Link className="w-3 h-3 align-middle" /> {contact.role_title}
+                  </span>
+                )}
+                {contact.notes && (
+                  <span className="text-zinc-500 text-xs ml-2">
+                    <FileText className="w-3 h-3 align-middle" /> {contact.notes}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3 pt-3 border-t border-zinc-800/30">
+          <p className="text-xs text-zinc-500">Adicione contatos para manter o histórico de relacionamento com cada negócio.</p>
+        </div>
+      </div>
 
       {/* Commissions Panel */}
       <div className="card">
@@ -626,6 +693,16 @@ export function DrakkarCRM() {
         {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} onCancel={() => setLaunchToFinance(null)} />}
       </Modal>
 
+      {/* Contact Modal */}
+      <Modal
+        isOpen={!!contactForm?.contact}
+        onClose={() => setContactForm(null)}
+        title={contactForm?.contact ? (contactForm.contact.id ? 'Editar Contato' : 'Novo Contato') : ''}
+        size="md"
+      >
+        {contactForm && <ContactForm contact={contactForm.contact} onSubmit={handleCreateContact} />}
+      </Modal>
+
       {/* Confirm Delete Modal */}
       <Modal
         isOpen={!!confirmDelete}
@@ -690,7 +767,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       <div className="grid grid-cols-2 gap-4">
         <Select<string>
           label="Modelo do Barco"
-          options={BOAT_MODELS.map(m => ({ value: m, label: m }))}
+          options={['190', '255 CC', '300 CC'].map(m => ({ value: m, label: m }))}
           value={form.boat_model}
           onValueChange={(v: string) => setForm({...form, boat_model: v})}
         />
@@ -802,6 +879,44 @@ function LaunchToFinanceForm({ commission, onSubmit, onCancel }: { commission: D
           <ArrowUpDown className="w-3 h-3" />
           Lançar no Financeiro
         </button>
+      </div>
+    </form>
+  );
+}
+
+// Contact Form
+function ContactForm({ contact, onSubmit }: { contact: DrakkarDealContact | null; onSubmit: (data: Partial<DrakkarDealContact>) => void }) {
+  const [form, setForm] = useState({
+    contact_name: contact?.contact_name || '',
+    contact_email: contact?.contact_email || '',
+    contact_phone: contact?.contact_phone || '',
+    role_title: contact?.role_title || '',
+    notes: contact?.notes || '',
+    deal_id: contact?.deal_id || '',
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      contact_name: form.contact_name,
+      contact_email: form.contact_email || null,
+      contact_phone: form.contact_phone || null,
+      role_title: form.role_title || null,
+      notes: form.notes || null,
+      deal_id: form.deal_id,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <Input label="Nome do Contato" value={form.contact_name} onChange={e => setForm({...form, contact_name: e.target.value})} required />
+      <Input label="Email" value={form.contact_email} onChange={e => setForm({...form, contact_email: e.target.value})} placeholder="Ex: joao@exemplo.com" />
+      <Input label="Telefone" value={form.contact_phone} onChange={e => setForm({...form, contact_phone: e.target.value})} placeholder="Ex: +55 11 99999-9999" />
+      <Input label="Cargo/Função" value={form.role_title} onChange={e => setForm({...form, role_title: e.target.value})} placeholder="Ex: Gerente Comercial" />
+      <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
+      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
+        <button type="submit" className="btn-primary">{contact?.id ? 'Atualizar' : 'Salvar'}</button>
       </div>
     </form>
   );

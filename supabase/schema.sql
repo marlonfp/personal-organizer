@@ -225,3 +225,20 @@ CREATE POLICY "Users can manage own financial_transactions" ON public.financial_
 
 -- Verificar políticas:
 -- SELECT * FROM pg_policies WHERE schemaname = 'public';
+-- Drakkar Deal Contacts
+CREATE TABLE IF NOT EXISTS public.drakkar_deal_contacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL DEFAULT auth.uid(),
+    deal_id UUID NOT NULL REFERENCES public.drakkar_deals(id) ON DELETE CASCADE,
+    contact_name TEXT NOT NULL,
+    contact_email TEXT,
+    contact_phone TEXT,
+    role_title TEXT,
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Index for performance
+CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_deal_id ON public.drakkar_deal_contacts(deal_id);
+CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_user_id ON public.drakkar_deal_contacts(user_id);
+

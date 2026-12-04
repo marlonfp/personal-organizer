@@ -41,6 +41,18 @@ export interface SaasTask {
 }
 
 // Drakkar CRM
+export interface DrakkarDealContact {
+  id: string;
+  user_id: string;
+  deal_id: string;
+  contact_name: string;
+  contact_email: string | null;
+  contact_phone: string | null;
+  role_title: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface DrakkarDeal {
   id: string;
   user_id: string;

@@ -31,7 +31,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   color?: string;
 }) {
   return (
-    <div className="card">
+    <div className="card group hover:border-zinc-700/50 transition-colors">
       <div className="flex items-start justify-between">
         <div>
           <p className="label">{label}</p>
@@ -43,7 +43,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 bg-zinc-800/50 rounded-md">
+        <div className="p-2 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
           <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
         </div>
       </div>
@@ -69,32 +69,32 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
   const Icon = icons[type];
 
   const priorityColors = {
-    alta: 'text-rose-400',
-    media: 'text-amber-400',
-    baixa: 'text-emerald-400',
+    alta: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+    media: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+    baixa: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
   };
 
   return (
     <a
       href={href || '#'}
-      className="flex items-center gap-3 px-3 py-2 hover:bg-zinc-800/50 rounded-md transition-colors group"
+      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-800/50 rounded-md transition-colors group"
     >
-      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/50 rounded-md">
+      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
         <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-zinc-100 truncate">{label}</p>
-        <div className="flex items-center gap-2 text-xs text-zinc-500">
+        <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1">
           <span>{format(parseISO(date), 'dd/MM', { locale: ptBR })}</span>
           {projectName && <span className="text-zinc-600">·</span>}
           {projectName && <span className="truncate max-w-[120px]">{projectName}</span>}
           {priority && (
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${priorityColors[priority as keyof typeof priorityColors] || 'text-zinc-400'}`}>
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${priorityColors[priority as keyof typeof priorityColors] || 'text-zinc-400 bg-zinc-800/50 border-zinc-700/20'}`}>
               {priority}
             </span>
           )}
           {category && !priority && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-600 bg-zinc-800/50">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-600 bg-zinc-800/50 border border-zinc-700/20">
               {category}
             </span>
           )}
@@ -360,4 +360,3 @@ export function Dashboard() {
     </div>
   );
 }
-
