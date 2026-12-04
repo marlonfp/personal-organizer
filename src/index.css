@@ -1,17 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-zinc-50: #09090B;
-  --color-zinc-100: #FAFAFA;
-  --color-zinc-200: #E5E5E5;
-  --color-zinc-300: #D4D4D4;
-  --color-zinc-400: #A1A1A1;
-  --color-zinc-500: #737373;
-  --color-zinc-600: #525252;
-  --color-zinc-700: #3F3F3F;
-  --color-zinc-800: #27272A;
-  --color-zinc-900: #18181B;
-  --color-zinc-950: #09090B;
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #71717a;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #27272a;
+  --color-zinc-900: #18181b;
+  --color-zinc-950: #09090b;
+  --color-accent-400: #818cf8;
+  --color-accent-500: #6366f1;
+  --color-accent-600: #4f46e5;
 }
 
 :root {
@@ -26,58 +29,100 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: #09090B;
-  color: #FAFAFA;
+  background: #09090b;
+  color: #fafafa;
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @layer components {
   .card {
-    @apply bg-zinc-900/60 border border-zinc-800/50 rounded-lg p-4 backdrop-filter blur-sm;
+    @apply bg-zinc-900/80 border border-zinc-800/60 rounded-xl p-5 backdrop-blur-sm transition-all duration-200;
+    @apply shadow-[0_1px_3px_rgba(0,0,0,0.3),0_1px_2px_rgba(0,0,0,0.2)];
+  }
+
+  .card:hover {
+    @apply border-zinc-700/50 shadow-[0_4px_12px_rgba(0,0,0,0.4)];
   }
 
   .btn-primary {
-    @apply bg-zinc-100 text-zinc-950 font-medium rounded-md px-3 py-2 hover:bg-zinc-950 transition-colors text-sm;
+    @apply bg-indigo-500 text-white font-medium rounded-lg px-4 py-2.5 hover:bg-indigo-600 active:bg-indigo-700 transition-all duration-150 text-sm;
+    @apply shadow-[0_1px_2px_rgba(99,102,241,0.3)] hover:shadow-[0_2px_8px_rgba(99,102,241,0.4)];
   }
 
   .btn-secondary {
-    @apply bg-zinc-800 text-zinc-100 font-medium rounded-md px-3 py-2 hover:bg-zinc-700 transition-colors text-sm;
+    @apply bg-zinc-800 text-zinc-100 font-medium rounded-lg px-4 py-2.5 hover:bg-zinc-700 active:bg-zinc-600 transition-all duration-150 text-sm;
+    @apply border border-zinc-700/50 hover:border-zinc-600/50;
+  }
+
+  .btn-ghost {
+    @apply text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-lg px-3 py-2 transition-all duration-150 text-sm;
   }
 
   .input {
-    @apply bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-500/50 text-sm;
+    @apply bg-zinc-900/60 border border-zinc-700/60 rounded-lg px-4 py-2.5 text-zinc-100 placeholder-zinc-500;
+    @apply focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all duration-150 text-sm;
   }
 
   .label {
-    @apply text-xs uppercase tracking-wider text-zinc-500 font-medium;
+    @apply text-xs uppercase tracking-wider text-zinc-500 font-semibold;
   }
 
   .kpi-value {
-    @apply text-xl font-semibold text-zinc-100 tabular-nums;
+    @apply text-2xl font-bold text-zinc-100 tabular-nums tracking-tight;
   }
 
   .table-header {
-    @apply text-xs uppercase tracking-wider text-zinc-500 font-medium text-left py-2.5 px-3;
+    @apply text-xs uppercase tracking-wider text-zinc-500 font-semibold text-left py-3 px-4;
   }
 
   .table-cell {
-    @apply py-2.5 px-3 text-sm text-zinc-100 border-t border-zinc-800/20;
+    @apply py-3 px-4 text-sm text-zinc-100 border-t border-zinc-800/30;
   }
 
   .badge-neutral {
-    @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-zinc-400 bg-zinc-800/50 border border-zinc-700/20;
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 bg-zinc-800/60 border border-zinc-700/40;
+  }
+
+  .badge-success {
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20;
+  }
+
+  .badge-warning {
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20;
+  }
+
+  .badge-danger {
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20;
   }
 
   .badge-accent {
-    @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-zinc-100 bg-zinc-900/50 border border-zinc-700/30;
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20;
+  }
+
+  .glass {
+    @apply bg-zinc-900/60 border border-zinc-800/40 backdrop-blur-md rounded-xl;
+  }
+
+  .sidebar-link {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 transition-all duration-150;
+  }
+
+  .sidebar-link-active {
+    @apply bg-zinc-800/80 text-zinc-100 border border-zinc-700/50;
+  }
+
+  .divider {
+    @apply h-px bg-gradient-to-r from-transparent via-zinc-800/50 to-transparent;
   }
 }
 
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #27272A transparent;
+    scrollbar-color: #3f3f46 transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -90,19 +135,35 @@ html, body {
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #27272A;
+    background-color: #3f3f46;
     border-radius: 3px;
   }
 
-  .glass {
-    @apply bg-zinc-900/60 border border-zinc-800/20 backdrop-filter blur-sm rounded-lg;
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: #52525b;
   }
 
-  .shadow-zinc {
-    @apply shadow-zinc-500/10;
+  .text-zinc-400 {
+    @apply text-zinc-400;
   }
 
-  .border-zinc-subtle {
-    @apply border-zinc-800/30;
+  .text-zinc-500 {
+    @apply text-zinc-500;
+  }
+
+  .text-zinc-600 {
+    @apply text-zinc-600;
+  }
+
+  .transition-smooth {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .shadow-inset {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  .shadow-elevated {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
   }
 }
