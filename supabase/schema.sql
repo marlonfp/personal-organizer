@@ -102,6 +102,35 @@ CREATE TABLE IF NOT EXISTS public.financial_transactions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- GED Documents
+CREATE TABLE IF NOT EXISTS public.ged_documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL DEFAULT auth.uid(),
+    file_name TEXT NOT NULL,
+    file_type TEXT NOT NULL,
+    file_size INTEGER NOT NULL CHECK (file_size >= 0),
+    storage_path TEXT NOT NULL,
+    tags TEXT[] DEFAULT '{}',
+    folder_path TEXT,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_public BOOLEAN DEFAULT FALSE,
+    expires_at TIMESTAMPTZ
+);
+
+-- Drakkar Deal Contacts
+CREATE TABLE IF NOT EXISTS public.drakkar_deal_contacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL DEFAULT auth.uid(),
+    deal_id UUID NOT NULL REFERENCES public.drakkar_deals(id) ON DELETE CASCADE,
+    contact_name TEXT NOT NULL,
+    contact_email TEXT,
+    contact_phone TEXT,
+    role_title TEXT,
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ============================================
 -- 2. ÍNDICES PARA PERFORMANCE
 -- ============================================
@@ -119,6 +148,11 @@ CREATE INDEX IF NOT EXISTS idx_financial_transactions_user_id ON public.financia
 CREATE INDEX IF NOT EXISTS idx_financial_transactions_due_date ON public.financial_transactions(due_date);
 CREATE INDEX IF NOT EXISTS idx_financial_transactions_recurrence_group_id ON public.financial_transactions(recurrence_group_id);
 CREATE INDEX IF NOT EXISTS idx_financial_transactions_commission_id ON public.financial_transactions(commission_id);
+CREATE INDEX IF NOT EXISTS idx_ged_documents_user_id ON public.ged_documents(user_id);
+CREATE INDEX IF NOT EXISTS idx_ged_documents_uploaded_at ON public.ged_documents(uploaded_at);
+CREATE INDEX IF NOT EXISTS idx_ged_documents_tags ON public.ged_documents USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_deal_id ON public.drakkar_deal_contacts(deal_id);
+CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_user_id ON public.drakkar_deal_contacts(user_id);
 
 -- ============================================
 -- 3. TRIGGER PARA COMISSÕES AUTOMÁTICAS
@@ -180,6 +214,8 @@ ALTER TABLE public.drakkar_deals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.drakkar_commissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.financial_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.financial_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ged_documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.drakkar_deal_contacts ENABLE ROW LEVEL SECURITY;
 
 -- Políticas: usuário só vê/edita seus próprios dados
 CREATE POLICY "Users can manage own saas_ideas" ON public.saas_ideas
@@ -203,6 +239,12 @@ CREATE POLICY "Users can manage own financial_settings" ON public.financial_sett
 CREATE POLICY "Users can manage own financial_transactions" ON public.financial_transactions
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can manage own ged_documents" ON public.ged_documents
+    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can manage own drakkar_deal_contacts" ON public.drakkar_deal_contacts
+    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
 -- ============================================
 -- 5. CONFIGURAÇÕES DE AUTENTICAÇÃO (MANUAL)
 -- ============================================
@@ -220,25 +262,9 @@ CREATE POLICY "Users can manage own financial_transactions" ON public.financial_
 -- SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' AND tablename IN (
 --     'saas_ideas', 'saas_projects', 'saas_tasks',
 --     'drakkar_deals', 'drakkar_commissions',
---     'financial_settings', 'financial_transactions'
+--     'financial_settings', 'financial_transactions',
+--     'ged_documents', 'drakkar_deal_contacts'
 -- );
 
 -- Verificar políticas:
 -- SELECT * FROM pg_policies WHERE schemaname = 'public';
--- Drakkar Deal Contacts
-CREATE TABLE IF NOT EXISTS public.drakkar_deal_contacts (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL DEFAULT auth.uid(),
-    deal_id UUID NOT NULL REFERENCES public.drakkar_deals(id) ON DELETE CASCADE,
-    contact_name TEXT NOT NULL,
-    contact_email TEXT,
-    contact_phone TEXT,
-    role_title TEXT,
-    notes TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Index for performance
-CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_deal_id ON public.drakkar_deal_contacts(deal_id);
-CREATE INDEX IF NOT EXISTS idx_drakkar_deal_contacts_user_id ON public.drakkar_deal_contacts(user_id);
-

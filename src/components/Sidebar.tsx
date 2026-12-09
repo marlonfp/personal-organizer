@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Lightbulb, Anchor, DollarSign, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Lightbulb, Anchor, DollarSign, LogOut, Menu, X, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const navigation = [
@@ -8,6 +8,7 @@ const navigation = [
   { name: 'SaaS & Ideias', href: '/saas', icon: Lightbulb },
   { name: 'Drakkar CRM', href: '/drakkar', icon: Anchor },
   { name: 'Financeiro Pessoal', href: '/financeiro', icon: DollarSign },
+  { name: 'GED - Documentos', href: '/ged', icon: FileText },
 ];
 
 export function Sidebar() {
@@ -57,8 +58,7 @@ export function Sidebar() {
                     isActive
                       ? 'sidebar-link-active'
                       : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
-                  }`
-                }
+                  }`}
                 onClick={() => setMobileOpen(false)}
               >
                 <item.icon className={`w-5 h-5 flex-shrink-0 ${
