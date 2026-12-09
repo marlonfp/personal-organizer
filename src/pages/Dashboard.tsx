@@ -31,10 +31,10 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   color?: string;
 }) {
   return (
-    <div className="card group hover:border-zinc-700/50 transition-colors">
+    <div className="elevated group hover:border-surface-800 transition-colors">
       <div className="flex items-start justify-between">
         <div>
-          <p className="label">{label}</p>
+          <p className="kpi-label">{label}</p>
           <p className={`kpi-value mt-1 ${color}`}>{value}</p>
           {(trend || trendLabel) && (
             <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
@@ -43,7 +43,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
+        <div className="p-2 surface-2/80 rounded-md group-hover:bg-zinc-700/30 transition-colors">
           <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
         </div>
       </div>
@@ -77,7 +77,7 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
   return (
     <a
       href={href || '#'}
-      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-800/50 rounded-md transition-colors group"
+      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-900/60 rounded-md transition-colors group border border-zinc-800/30"
     >
       <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
         <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
@@ -308,7 +308,7 @@ export function Dashboard() {
               Ver todos <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.financeiro.length > 0 ? (
               upcoming.financeiro.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="financeiro" href="/financeiro" />
@@ -327,7 +327,7 @@ export function Dashboard() {
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.drakkar.length > 0 ? (
               upcoming.drakkar.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="drakkar" href="/drakkar" />
@@ -346,7 +346,7 @@ export function Dashboard() {
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.saas.length > 0 ? (
               upcoming.saas.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="saas" href="/saas" />

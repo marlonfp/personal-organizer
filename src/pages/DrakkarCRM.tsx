@@ -79,7 +79,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl overflow-hidden`}>
+      <div className={`${sizes[size]} w-full surface-2 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -167,7 +167,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`card p-3 transition-colors ${isDragging ? 'shadow-lg border-zinc-600' : 'hover:bg-zinc-800/50'}`}
+      className={`elevated p-3.5 transition-colors hover:border-surface-800 drag-item ${isDragging ? 'shadow-2xl shadow-black/80 scale-[1.02] border-indigo-500/50' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
@@ -183,7 +183,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
           )}
           <div className="flex items-center gap-3 text-xs text-zinc-500">
             {deal.deal_value && (
-              <span className="tabular-nums font-medium text-zinc-100">
+              <span className="tabular-nums font-medium text-zinc-50">
                 {deal.deal_value.toLocaleString('pt-BR', { style: 'currency', currency: deal.currency, minimumFractionDigits: 0 })}
               </span>
             )}
@@ -438,7 +438,7 @@ export function DrakkarCRM() {
                   <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
                 </div>
                 <div
-                  className="min-h-[400px] bg-zinc-900/30 rounded-md p-2 space-y-3"
+                  className="min-h-[400px] surface-4 rounded-md p-2 space-y-3"
                   role="list"
                   aria-label={`Coluna ${stage.label}`}
                 >
@@ -462,7 +462,7 @@ export function DrakkarCRM() {
       </DndContext>
 
       {/* LeadContacts Section */}
-      <div className="card pt-4">
+      <div className="elevated pt-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-zinc-100">Contatos do Negócio</h2>
           <button
@@ -479,7 +479,7 @@ export function DrakkarCRM() {
         ) : (
           <div className="space-y-2">
             {leadContacts.map((contact) => (
-              <div key={contact.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-zinc-800/50 text-sm">
+              <div key={contact.id} className="flex items-center gap-3 px-3 py-2 rounded-md surface-2/80 text-sm">
                 <div className="flex items-center gap-2">
                   <User className="w-3 h-3 text-zinc-400" />
                   <span className="font-medium text-zinc-100">{contact.contact_name}</span>
@@ -509,13 +509,13 @@ export function DrakkarCRM() {
           </div>
         )}
 
-        <div className="mt-3 pt-3 border-t border-zinc-800/30">
+        <div className="mt-3 pt-3 border-t border-surface">
           <p className="text-xs text-zinc-500">Adicione contatos para manter o histórico de relacionamento com cada negócio.</p>
         </div>
       </div>
 
       {/* Commissions Panel */}
-      <div className="card">
+      <div className="elevated">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
             <CreditCard className="w-4 h-4" />
@@ -556,7 +556,7 @@ export function DrakkarCRM() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap gap-3 mb-4 p-3 bg-zinc-900/30 rounded-md">
+        <div className="flex flex-wrap gap-3 mb-4 p-3 surface-2/30 rounded-md">
           <Select
             label="Moeda"
             options={[{ value: '', label: 'Todas' }, ...CURRENCIES.map(c => ({ value: c, label: c }))]}
@@ -857,7 +857,7 @@ function LaunchToFinanceForm({ commission, onSubmit, onCancel }: { commission: D
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-3 bg-zinc-800/50 rounded-md">
+      <div className="p-3 surface-2/80 rounded-md">
         <p className="text-xs text-zinc-500">Comissão Original</p>
         <p className="font-medium text-emerald-400 tabular-nums">
           {commission.commission_amount.toLocaleString('pt-BR', { style: 'currency', currency: commission.currency, minimumFractionDigits: 2 })}
