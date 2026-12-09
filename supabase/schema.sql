@@ -218,30 +218,40 @@ ALTER TABLE public.ged_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.drakkar_deal_contacts ENABLE ROW LEVEL SECURITY;
 
 -- Políticas: usuário só vê/edita seus próprios dados
+-- Usar DROP IF EXISTS para evitar erros ao reexecutar o script
+DROP POLICY IF EXISTS "Users can manage own saas_ideas" ON public.saas_ideas;
 CREATE POLICY "Users can manage own saas_ideas" ON public.saas_ideas
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own saas_projects" ON public.saas_projects;
 CREATE POLICY "Users can manage own saas_projects" ON public.saas_projects
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own saas_tasks" ON public.saas_tasks;
 CREATE POLICY "Users can manage own saas_tasks" ON public.saas_tasks
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own drakkar_deals" ON public.drakkar_deals;
 CREATE POLICY "Users can manage own drakkar_deals" ON public.drakkar_deals
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own drakkar_commissions" ON public.drakkar_commissions;
 CREATE POLICY "Users can manage own drakkar_commissions" ON public.drakkar_commissions
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own financial_settings" ON public.financial_settings;
 CREATE POLICY "Users can manage own financial_settings" ON public.financial_settings
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own financial_transactions" ON public.financial_transactions;
 CREATE POLICY "Users can manage own financial_transactions" ON public.financial_transactions
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own ged_documents" ON public.ged_documents;
 CREATE POLICY "Users can manage own ged_documents" ON public.ged_documents
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own drakkar_deal_contacts" ON public.drakkar_deal_contacts;
 CREATE POLICY "Users can manage own drakkar_deal_contacts" ON public.drakkar_deal_contacts
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
