@@ -592,7 +592,7 @@ export function GED() {
                       )}
                       {!['image/jpeg', 'image/png', 'image/gif'].includes(doc.file_type) && (
                         <div className="flex items-center justify-center h-24 rounded-lg border border-zinc-800/50 bg-zinc-900/50">
-                          <getFileIcon(doc.file_type) className="w-8 h-8 text-zinc-400" />
+                          {getFileIcon(doc.file_type)}
                         </div>
                       )}
                     </div>
@@ -922,7 +922,7 @@ export function GED() {
               )}
               {!['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'text/plain'].includes(previewModal.file_type) && (
                 <div className="p-8 text-center bg-zinc-900/50 rounded-lg border border-zinc-800/50">
-                  <getFileIcon(previewModal.file_type) className="w-12 h-12 mb-4 text-zinc-400" />
+                  {getFileIcon(previewModal.file_type)}
                   <p className="text-zinc-500">Pré-visualização não disponível para este tipo de arquivo</p>
                   <p className="text-xs text-zinc-400">Use o botão de download para abrir o arquivo em sua aplicação padrão</p>
                 </div>
