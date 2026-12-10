@@ -392,7 +392,7 @@ export function GED() {
           />
           <Select<string>
             label="Pasta"
-            options={[{ value: '', label: 'Todas' }, ...uniqueFolders.map(folder => ({ value: folder, label: folder }))]}
+            options={[{ value: '', label: 'Todas' }, ...uniqueFolders.map(folder => ({ value: folder || '', label: folder || '' }))]}
             value={filterFolder ?? ''}
             onValueChange={(v: string) => setFilterFolder(v === '' ? null : v)}
           />
