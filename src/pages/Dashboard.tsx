@@ -31,7 +31,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   color?: string;
 }) {
   return (
-    <div className="elevated group hover:border-surface-800 transition-colors">
+    <div className="elevated group hover:border-zinc-950-800 transition-colors">
       <div className="flex items-start justify-between">
         <div>
           <p className="kpi-label">{label}</p>
@@ -43,7 +43,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 surface-2/80 rounded-md group-hover:bg-zinc-700/30 transition-colors">
+        <div className="p-2 zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors">
           <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
         </div>
       </div>

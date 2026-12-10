@@ -8,7 +8,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   return (
-    <div className="min-h-screen surface-1 flex">
+    <div className="min-h-screen zinc-950 flex">
       <Sidebar />
       <main className="flex-1 lg:ml-60 min-w-0">
         <div className="p-4 lg:p-6">

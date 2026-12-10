@@ -12,18 +12,11 @@
   --color-zinc-800: #27272a;
   --color-zinc-900: #18181b;
   --color-zinc-950: #09090b;
-  --color-accent-400: #818cf8;
-  --color-accent-500: #6366f1;
-  --color-accent-600: #4f46e5;
-  /* New surface colors */
-  --color-surface-1: #09090b; /* Canvas */
-  --color-surface-2: #111113; /* Sidebar and main cards */
-  --color-surface-3: #1c1c21; /* Elevated elements */
-  --color-surface-4: #0d0d10; /* Kanban columns */
-  --color-surface-5: #16161a; /* Draggable cards */
-}
 
-:root {
+  --color-surface-dark: #09090b;
+  --color-surface-darker: #111113;
+  --color-surface-elevated: #1c1c21;
+
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
@@ -35,59 +28,42 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--color-surface-1);
-  color: var(--color-zinc-50);
+  background: zinc-950;
+  color: zinc-50;
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Surface classes */
-.surface-1 { background-color: var(--color-surface-1); }
-.surface-2 { background-color: var(--color-surface-2); }
-.surface-3 { background-color: var(--color-surface-3); }
-.surface-4 { background-color: var(--color-surface-4); }
-.surface-5 { background-color: var(--color-surface-5); }
-
-/* Border utilities */
-.border-surface { border-color: rgba(255, 255, 255, 0.07); }
-.border-surface-800 { border-color: rgba(255, 255, 255, 0.08); }
-
 @layer components {
   .card {
-    @apply surface-2 border border-surface rounded-xl p-5 transition-all duration-200;
-    @apply shadow-[0_1px_3px_rgba(0,0,0,0.3),0_1px_2px_rgba(0,0,0,0.2)];
-    @apply shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)];
+    @apply bg-zinc-950 border border-zinc-800/30 rounded-xl p-5;
   }
 
   .card:hover {
-    @apply border-surface-800 shadow-[0_4px_12px_rgba(0,0,0,0.4)];
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   .elevated {
-    @apply surface-3 border border-surface rounded-xl p-5 transition-all duration-200;
-    @apply shadow-[0_4px_12px_rgba(0,0,0,0.4),0_2px_6px_rgba(0,0,0,0.3)];
-    @apply shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)];
+    @apply bg-zinc-800 border border-zinc-700/30 rounded-xl p-5;
   }
 
   .btn-primary {
     @apply bg-indigo-500 text-white font-medium rounded-lg px-4 py-2.5 hover:bg-indigo-600 active:bg-indigo-700 transition-all duration-150 text-sm;
-    @apply shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.3)];
   }
 
   .btn-secondary {
-    @apply surface-2 text-zinc-100 font-medium rounded-lg px-4 py-2.5 hover:bg-zinc-800/60 active:bg-zinc-700/60 transition-all duration-150 text-sm;
-    @apply border border-zinc-800/80 hover:border-zinc-700/80;
+    @apply bg-zinc-900 border border-zinc-800 text-zinc-50 font-medium rounded-lg px-4 py-2.5 hover:bg-zinc-800/60 active:bg-zinc-700/60 transition-all duration-150 text-sm;
   }
 
   .btn-ghost {
-    @apply text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-lg px-3 py-2 transition-all duration-150 text-sm;
+    @apply text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/50 rounded-lg px-3 py-2 transition-all duration-150 text-sm;
   }
 
   .input {
-    @apply surface-2 border border-zinc-800 rounded-lg px-4 py-2.5 text-zinc-100 placeholder-zinc-500;
-    @apply focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/70 transition-all duration-150 text-sm;
+    @apply bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-2.5 text-zinc-50 placeholder-zinc-500;
+    @apply outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/70 transition-all duration-150 text-sm;
   }
 
   .label {
@@ -107,11 +83,11 @@ html, body {
   }
 
   .table-cell {
-    @apply py-3 px-4 text-sm text-zinc-100 border-t border-zinc-800/30;
+    @apply py-3 px-4 text-sm text-zinc-50 border-t border-zinc-800/30;
   }
 
   .badge-neutral {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 bg-zinc-800/60 border border-zinc-700/40;
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 bg-zinc-800/30 border border-zinc-700/30;
   }
 
   .badge-success {
@@ -150,7 +126,7 @@ html, body {
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #3f3f46 transparent;
+    scrollbar-color: zinc-700 transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -163,24 +139,12 @@ html, body {
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #3f3f46;
+    background-color: zinc-700;
     border-radius: 3px;
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: #52525b;
-  }
-
-  .text-zinc-400 {
-    @apply text-zinc-400;
-  }
-
-  .text-zinc-500 {
-    @apply text-zinc-500;
-  }
-
-  .text-zinc-600 {
-    @apply text-zinc-600;
+    background-color: zinc-600;
   }
 
   .transition-smooth {

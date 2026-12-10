@@ -53,7 +53,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full surface-2 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
+      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -755,7 +755,7 @@ function ConfirmDeleteModal({
       <p className="text-xs text-zinc-500">Esta ação não pode ser desfeita.</p>
 
       {showGroupOption && (
-        <div className="space-y-2 p-3 surface-2/80 rounded-md border border-zinc-700/50">
+        <div className="space-y-2 p-3 zinc-900/80 rounded-md border border-zinc-700/50">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="radio"

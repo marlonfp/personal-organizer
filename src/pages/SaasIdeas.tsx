@@ -70,7 +70,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full surface-2 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
+      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -370,7 +370,7 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('projects')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'projects'
-              ? 'surface-2/80 text-zinc-50 border-l-2 border-indigo-400'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
               : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
@@ -381,7 +381,7 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('tasks')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'tasks'
-              ? 'surface-2/80 text-zinc-50 border-l-2 border-indigo-400'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
               : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
@@ -392,7 +392,7 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('ideas')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'ideas'
-              ? 'surface-2/80 text-zinc-50 border-l-2 border-indigo-400'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
               : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
@@ -536,7 +536,7 @@ function ProjectKanban({
             <Badge>{status.replace('_', ' ')}</Badge>
             <span className="text-xs text-zinc-500">{columnProjects.length}</span>
           </div>
-          <div className="space-y-3 min-h-[200px] surface-4 rounded-md p-2">
+          <div className="space-y-3 min-h-[200px] zinc-700 rounded-md p-2">
             {columnProjects.length === 0 ? (
               <p className="text-xs text-zinc-500 text-center py-8">Vazio</p>
             ) : (
@@ -546,7 +546,7 @@ function ProjectKanban({
                 const pendingTasks = projectTasks.filter(t => !t.is_done).length;
 
                 return (
-                  <div key={project.id} className="elevated p-3.5 hover:border-surface-800 transition-colors drag-item">
+                  <div key={project.id} className="elevated p-3.5 hover:border-zinc-950-800 transition-colors drag-item">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <h3 className="font-medium text-zinc-100 truncate">{project.name}</h3>
@@ -778,7 +778,7 @@ function ProjectTasksTable({
         <div className="elevated overflow-hidden flex-1 min-h-0">
           <div className="overflow-x-auto overflow-y-auto h-full">
             <table className="w-full text-left">
-              <thead className="sticky top-0 surface-2 border-b border-zinc-800">
+              <thead className="sticky top-0 zinc-900 border-b border-zinc-800">
                 <tr>
                   <th className="table-header w-8"></th>
                   <th className="table-header cursor-pointer hover:text-zinc-300" onClick={() => handleSort('title')}>
