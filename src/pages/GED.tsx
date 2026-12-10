@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   Plus, Trash2, Edit, X,
   CheckCircle2, Paperclip, Download, Search, Folder,
-  Image, FileText, FilePlus, ChevronRight
+  Image, FileText, FilePlus, ChevronRight, Eye
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
