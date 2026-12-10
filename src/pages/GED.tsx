@@ -79,7 +79,7 @@ function Input({ label, error, ...props }: React.InputHTMLAttributes<HTMLInputEl
 interface SelectProps<T extends string = string> {
   label: string;
   options: Array<{ value: T; label: string }>;
-  value: T;
+  value: T | string;
   onValueChange: (value: T) => void;
   error?: string;
 }
