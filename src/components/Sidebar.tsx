@@ -53,7 +53,7 @@ export function Sidebar() {
               <NavLink
                 key={item.name}
                 to={item.href}
-                className={({ isActive }) =>
+                className={({ isActive }: { isActive: boolean }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
                     isActive
                       ? 'sidebar-link-active'

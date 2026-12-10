@@ -3,8 +3,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import {
   Plus, Trash2, Edit, X,
-  CheckCircle2, Paperclip, Download, Search, Folder,
-  Image, FileText, FilePlus, ChevronRight, Eye
+  Paperclip, Download, Search, Folder,
+  Image, FileText, FilePlus, Eye
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -31,26 +31,6 @@ const FILE_ICONS: Record<string, React.ComponentType<any>> = {
 function getFileIcon(fileType: string) {
   const ext = fileType.split('/').pop() || '';
   return FILE_ICONS[ext as keyof typeof FILE_ICONS] || FILE_ICONS.default;
-}
-
-function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
-  const statusColors: Record<string, string> = {
-    documento: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    apresentacao: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    planilha: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    imagem: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    texto: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20',
-    compactacao: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-    outro: 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50',
-  };
-
-  const key = typeof children === 'string' ? children.toLowerCase().replace(' ', '_') : 'outro';
-  return (
-    <span className={`${baseClasses} ${statusColors[key] || 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50'} ${className}`}>
-      {children}
-    </span>
-  );
 }
 
 function Modal({ isOpen, onClose, title, children, size = 'md' }: {
@@ -91,16 +71,6 @@ function Input({ label, error, ...props }: React.InputHTMLAttributes<HTMLInputEl
     <div className="space-y-1.5">
       <label className="label">{label}</label>
       <input className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-function Textarea({ label, error, className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <textarea className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''} ${className || ''}`} {...props} />
       {error && <p className="text-xs text-rose-400">{error}</p>}
     </div>
   );
@@ -229,7 +199,7 @@ export function GED() {
   // Função para fazer upload de arquivos
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFiles || selectedFiles.length === 0) return;
+    if (!selectedFiles || selectedFiles.length === 0 || !user) return;
 
     setUploadProgress({ progress: 0, uploading: true });
 
@@ -260,7 +230,7 @@ export function GED() {
         if (uploadError) throw uploadError;
 
         // Inserir metadata na tabela
-        const { data: dbData, error: dbError } = await supabase
+        const { error: dbError } = await supabase
           .from('ged_documents')
           .insert({
             user_id: user.id,
@@ -275,11 +245,9 @@ export function GED() {
           });
 
         if (dbError) throw dbError;
-
-        return dbData;
       });
 
-      const results = await Promise.all(uploadPromises);
+      await Promise.all(uploadPromises);
 
       // Resetar formulário
       setSelectedFiles(null);
@@ -425,7 +393,7 @@ export function GED() {
           <Select<string>
             label="Pasta"
             options={[{ value: '', label: 'Todas' }, ...uniqueFolders.map(folder => ({ value: folder, label: folder }))]}
-            value={filterFolder || ''}
+            value={filterFolder ?? ''}
             onValueChange={(v: string) => setFilterFolder(v === '' ? null : v)}
           />
           <div className="flex items-center gap-2">
@@ -523,7 +491,7 @@ export function GED() {
                 )}
               </div>
             ) : (
-              filteredDocuments.map((doc, index) => (
+              filteredDocuments.map((doc) => (
                 <div key={doc.id} className="group hover:border-surface-800 transition-colors rounded-lg border border-zinc-800/30">
                   <div className="p-4">
                     {/* Cabeçalho com nome e ações */}
@@ -583,9 +551,10 @@ export function GED() {
                             src={`https://${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/ged-documents/${doc.storage_path}`}
                             alt={doc.file_name}
                             className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.src = '/broken-image.png'; // Imagem de fallback
+                            onError={(e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+                              const target = e.currentTarget;
+                              target.onerror = null;
+                              target.src = '/broken-image.png';
                             }}
                           />
                         </div>
@@ -758,7 +727,7 @@ export function GED() {
                   <p className="text-xs text-zinc-500 mt-2">
                     {selectedFiles.length} arquivo(s) selecionado(s)
                   </p>
-                  <div class="flex flex-wrap gap-1 mt-1">
+                  <div className="flex flex-wrap gap-1 mt-1">
                     {Array.from(selectedFiles).map((file, index) => (
                       <span key={index} className="badge-neutral px-2 py-0.5 text-xs">
                         {file.name} ({formatFileSize(file.size)})
@@ -838,7 +807,7 @@ export function GED() {
               <Input
                 label="Nome do Arquivo"
                 value={editModal.file_name}
-                onChange={e => {/* Não permitir edição do nome diretamente - poderia quebrar links */}}
+                onChange={() => {/* Não permitir edição do nome diretamente - poderia quebrar links */}}
                 readOnly
               />
               <Input
@@ -904,9 +873,10 @@ export function GED() {
                     src={`https://${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/ged-documents/${previewModal.storage_path}`}
                     alt={previewModal.file_name}
                     className="w-full h-full object-contain"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = '/broken-image.png';
+                    onError={(e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+                      const target = e.currentTarget;
+                      target.onerror = null;
+                      target.src = '/broken-image.png';
                     }}
                   />
                 </div>
