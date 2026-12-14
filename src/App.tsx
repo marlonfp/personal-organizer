@@ -7,6 +7,7 @@ import { Dashboard } from './pages/Dashboard';
 import { SaasIdeas } from './pages/SaasIdeas';
 import { DrakkarCRM } from './pages/DrakkarCRM';
 import { Financeiro } from './pages/Financeiro';
+import { GED } from './pages/GED';
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
               <Route path="/saas" element={<SaasIdeas />} />
               <Route path="/drakkar" element={<DrakkarCRM />} />
               <Route path="/financeiro" element={<Financeiro />} />
+              <Route path="/ged" element={<GED />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

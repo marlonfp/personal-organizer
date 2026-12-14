@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { format, parseISO, startOfMonth, endOfMonth, addMonths, startOfYear, endOfYear } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { DatePicker } from '../components/DatePicker';
 
 const TRANSACTION_CATEGORIES = [
   'Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação',
@@ -52,7 +53,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl overflow-hidden`}>
+      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -357,23 +358,23 @@ export function Financeiro() {
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card">
+        <div className="elevated">
           <p className="label">Saldo Inicial ({format(parseISO(cashflow.initial_balance_date), 'MMM/yyyy', { locale: ptBR })})</p>
           <p className="kpi-value mt-1 tabular-nums">{cashflow.initial_balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}</p>
         </div>
-        <div className="card">
+        <div className="elevated">
           <p className="label">Saldo Atual Realizado</p>
           <p className={`kpi-value mt-1 tabular-nums ${currentMonthData?.final_balance ?? 0 >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {(currentMonthData?.final_balance ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
           </p>
         </div>
-        <div className="card">
+        <div className="elevated">
           <p className="label">Saldo Projetado Fim do Ano</p>
           <p className={`kpi-value mt-1 tabular-nums ${projectedMonthData?.final_balance ?? 0 >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {(projectedMonthData?.final_balance ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
           </p>
         </div>
-        <div className="card">
+        <div className="elevated">
           <p className="label">Resultado do Mês Atual</p>
           <p className={`kpi-value mt-1 tabular-nums ${currentMonthData?.monthly_result ?? 0 >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {(currentMonthData?.monthly_result ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
@@ -382,7 +383,7 @@ export function Financeiro() {
       </div>
 
       {/* Cashflow Matrix Table */}
-      <div className="card overflow-hidden">
+      <div className="elevated overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" role="table">
             <thead>
@@ -467,7 +468,7 @@ export function Financeiro() {
 
       {/* Monthly Detail */}
       {(selectedMonth !== null || monthlyTransactions.length > 0) && (
-        <div className="card">
+        <div className="elevated">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-zinc-100">
               Lançamentos de {format(new Date(selectedYear, selectedMonth!, 1), 'MMMM/yyyy', { locale: ptBR })}
@@ -628,7 +629,7 @@ function SettingsForm({ settings, onSubmit }: { settings: FinancialSettings | nu
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <Input label="Saldo Inicial (BRL)" type="number" step="0.01" value={form.initial_balance} onChange={e => setForm({...form, initial_balance: e.target.value})} required />
-      <Input label="Data de Referência" type="date" value={form.initial_balance_date} onChange={e => setForm({...form, initial_balance_date: e.target.value})} required />
+      <DatePicker label="Data de Referência" value={form.initial_balance_date} onChange={v => setForm({...form, initial_balance_date: v})} required />
       <p className="text-xs text-zinc-500">
         O saldo inicial será o ponto de partida para o cálculo do carryover mensal.
         Meses anteriores a esta data terão saldo zero.
@@ -703,7 +704,7 @@ function TransactionForm({ transaction, onSubmit, onCreateRecurring }: {
 
       <div className="grid grid-cols-2 gap-4">
         <Input label="Valor (BRL)" type="number" step="0.01" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} required />
-        <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} required />
+        <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-zinc-300">
@@ -754,7 +755,7 @@ function ConfirmDeleteModal({
       <p className="text-xs text-zinc-500">Esta ação não pode ser desfeita.</p>
 
       {showGroupOption && (
-        <div className="space-y-2 p-3 bg-zinc-800/50 rounded-md border border-zinc-700/50">
+        <div className="space-y-2 p-3 zinc-900/80 rounded-md border border-zinc-700/50">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="radio"

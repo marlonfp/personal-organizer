@@ -5,11 +5,12 @@ import type { SaasIdea, SaasProject, SaasTask } from '../types';
 import {
   Plus, Trash2, Edit, ArrowRight, GitBranch, Globe,
   X,
-  Star, Zap, Clock, Kanban,
+  Star, Zap, Clock,
   List, Lightbulb, FolderKanban, CheckCircle2
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { DatePicker } from '../components/DatePicker';
 
 const STATUS_OPTIONS: Array<{ value: SaasProject['status']; label: string }> = [
   { value: 'ideia', label: 'Ideia' },
@@ -69,7 +70,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl overflow-hidden`}>
+      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -100,10 +101,10 @@ function Drawer({ isOpen, onClose, title, children, size = 'lg' }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-end">
-      <div className="fixed inset-0 bg-zinc-950/80" onClick={onClose} />
-      <div className={`${sizes[size]} h-full bg-zinc-900 border-l border-zinc-800 flex flex-col overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
+    <div className="fixed inset-0 z-50 flex items-end justify-end pointer-events-none">
+      <div className="fixed inset-0 bg-zinc-950/80 pointer-events-auto" onClick={onClose} />
+      <div className="fixed inset-y-0 right-0 pointer-events-auto z-50 flex flex-col overflow-hidden" style={{ width: sizes[size] }}>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 flex-shrink-0">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
             <X className="w-4 h-4" />
@@ -174,6 +175,7 @@ export function SaasIdeas() {
 
   // Modals/Drawers
   const [projectDrawer, setProjectDrawer] = useState<SaasProject | null>(null);
+  const [projectTaskTable, setProjectTaskTable] = useState<SaasProject | null>(null);
   const [taskModal, setTaskModal] = useState<SaasTask | null>(null);
   const [ideaModal, setIdeaModal] = useState<SaasIdea | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string } | null>(null);
@@ -214,6 +216,7 @@ export function SaasIdeas() {
 
   // Project actions
   const handleCreateProject = async (data: Partial<SaasProject>) => {
+    if ('_cancel' in data) { setProjectDrawer(null); return; }
     if (!user) return;
     const { error } = await supabase.from('saas_projects').insert({
       ...data,
@@ -225,6 +228,7 @@ export function SaasIdeas() {
   };
 
   const handleUpdateProject = async (id: string, data: Partial<SaasProject>) => {
+    if ('_cancel' in data) { setProjectDrawer(null); return; }
     const { error } = await supabase.from('saas_projects').update(data).eq('id', id);
     if (!error) { loadAllData(); setProjectDrawer(null); }
   };
@@ -237,6 +241,7 @@ export function SaasIdeas() {
 
   // Task actions
   const handleCreateTask = async (data: Partial<SaasTask>) => {
+    if ('_cancel' in data) { setTaskModal(null); return; }
     if (!user) return;
     const { error } = await supabase.from('saas_tasks').insert({
       ...data,
@@ -247,6 +252,7 @@ export function SaasIdeas() {
   };
 
   const handleUpdateTask = async (id: string, data: Partial<SaasTask>) => {
+    if ('_cancel' in data) { setTaskModal(null); return; }
     const { error } = await supabase.from('saas_tasks').update(data).eq('id', id);
     if (!error) loadAllData();
   };
@@ -255,6 +261,27 @@ export function SaasIdeas() {
     await supabase.from('saas_tasks').delete().eq('id', id);
     loadAllData();
     setConfirmDelete(null);
+  };
+
+  // Task table handlers
+  const handleUpdateTaskTable = async (id: string, data: Partial<SaasTask>) => {
+    const { error } = await supabase.from('saas_tasks').update(data).eq('id', id);
+    if (!error) loadAllData();
+  };
+
+  const handleDeleteTaskTable = async (id: string) => {
+    await supabase.from('saas_tasks').delete().eq('id', id);
+    loadAllData();
+  };
+
+  const handleCreateTaskTable = async (data: Partial<SaasTask>) => {
+    if (!user) return;
+    const { error } = await supabase.from('saas_tasks').insert({
+      ...data,
+      user_id: user.id,
+      is_done: false,
+    } as any);
+    if (!error) loadAllData();
   };
 
   // Idea actions
@@ -343,8 +370,8 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('projects')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'projects'
-              ? 'bg-zinc-800/50 text-zinc-100'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
+              : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
           <FolderKanban className="w-4 h-4" strokeWidth={1.75} />
@@ -354,8 +381,8 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('tasks')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'tasks'
-              ? 'bg-zinc-800/50 text-zinc-100'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
+              : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
           <List className="w-4 h-4" strokeWidth={1.75} />
@@ -365,8 +392,8 @@ export function SaasIdeas() {
           onClick={() => setActiveTab('ideas')}
           className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
             activeTab === 'ideas'
-              ? 'bg-zinc-800/50 text-zinc-100'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'zinc-900/80 text-zinc-50 border-l-2 border-indigo-400'
+              : 'text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/60'
           }`}
         >
           <Lightbulb className="w-4 h-4" strokeWidth={1.75} />
@@ -381,6 +408,7 @@ export function SaasIdeas() {
           getProjectProgress={getProjectProgress}
           getProjectTasks={getProjectTasks}
           onOpenDrawer={setProjectDrawer}
+          onOpenTaskTable={setProjectTaskTable}
         />
       )}
 
@@ -436,6 +464,18 @@ export function SaasIdeas() {
         {ideaModal && <IdeaForm idea={ideaModal} onSubmit={(data: Partial<SaasIdea>) => ideaModal.id ? handleUpdateIdea(ideaModal.id, data) : handleCreateIdea(data)} />}
       </Modal>
 
+      {/* Project Tasks Table Drawer */}
+      {projectTaskTable && (
+        <ProjectTasksTable
+          project={projectTaskTable}
+          tasks={tasks}
+          onClose={() => setProjectTaskTable(null)}
+          onUpdateTask={handleUpdateTaskTable}
+          onDeleteTask={handleDeleteTaskTable}
+          onCreateTask={handleCreateTaskTable}
+        />
+      )}
+
       {/* Confirm Delete Modal */}
       <Modal
         isOpen={!!confirmDelete}
@@ -472,12 +512,14 @@ function ProjectKanban({
   projects,
   getProjectProgress,
   getProjectTasks,
-  onOpenDrawer
+  onOpenDrawer,
+  onOpenTaskTable,
 }: {
   projects: SaasProject[];
   getProjectProgress: (id: string) => number;
   getProjectTasks: (id: string) => SaasTask[];
   onOpenDrawer: (project: SaasProject | null) => void;
+  onOpenTaskTable: (project: SaasProject) => void;
 }) {
   const statusOrder = ['ideia', 'mvp', 'em_desenvolvimento', 'producao', 'pausado'];
 
@@ -494,7 +536,7 @@ function ProjectKanban({
             <Badge>{status.replace('_', ' ')}</Badge>
             <span className="text-xs text-zinc-500">{columnProjects.length}</span>
           </div>
-          <div className="space-y-3 min-h-[200px] bg-zinc-900/30 rounded-md p-2">
+          <div className="space-y-3 min-h-[200px] zinc-700 rounded-md p-2">
             {columnProjects.length === 0 ? (
               <p className="text-xs text-zinc-500 text-center py-8">Vazio</p>
             ) : (
@@ -504,7 +546,7 @@ function ProjectKanban({
                 const pendingTasks = projectTasks.filter(t => !t.is_done).length;
 
                 return (
-                  <div key={project.id} className="card p-3 hover:bg-zinc-800/50 transition-colors">
+                  <div key={project.id} className="elevated p-3.5 hover:border-zinc-950-800 transition-colors drag-item">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <h3 className="font-medium text-zinc-100 truncate">{project.name}</h3>
@@ -568,10 +610,10 @@ function ProjectKanban({
                         </a>
                       )}
                       <button
-                        onClick={() => onOpenDrawer(project)}
+                        onClick={() => onOpenTaskTable(project)}
                         className="btn-secondary text-xs flex-1 justify-center gap-1"
                       >
-                        <Kanban className="w-3 h-3" />
+                        <List className="w-3 h-3" />
                         Tarefas
                       </button>
                     </div>
@@ -591,6 +633,221 @@ function ProjectKanban({
         </div>
       ))}
     </div>
+  );
+}
+
+// Project Tasks Table Component
+function ProjectTasksTable({
+  project,
+  tasks,
+  onClose,
+  onUpdateTask,
+  onDeleteTask,
+  onCreateTask,
+}: {
+  project: SaasProject;
+  tasks: SaasTask[];
+  onClose: () => void;
+  onUpdateTask: (id: string, data: Partial<SaasTask>) => void;
+  onDeleteTask: (id: string) => void;
+  onCreateTask: (data: Partial<SaasTask>) => void;
+}) {
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>({ key: 'due_date', direction: 'asc' });
+  const [filter, setFilter] = useState({ category: '', priority: '', isDone: '' });
+  const [quickForm, setQuickForm] = useState({
+    title: '',
+    category: 'feature' as 'feature' | 'bug' | 'infra' | 'marketing',
+    priority: 'media' as 'alta' | 'media' | 'baixa',
+    due_date: '',
+    notes: '',
+  });
+
+  const projectTasks = tasks.filter(t => t.project_id === project.id);
+
+  const handleSort = (key: string) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+    }));
+  };
+
+  const sortedTasks = [...projectTasks].sort((a, b) => {
+    const aVal = a[sortConfig.key as keyof SaasTask];
+    const bVal = b[sortConfig.key as keyof SaasTask];
+    if (aVal === null || aVal === undefined) return 1;
+    if (bVal === null || bVal === undefined) return -1;
+    const comparison = String(aVal).localeCompare(String(bVal));
+    return sortConfig.direction === 'asc' ? comparison : -comparison;
+  });
+
+  const filteredTasks = sortedTasks.filter(t => {
+    if (filter.category && t.category !== filter.category) return false;
+    if (filter.priority && t.priority !== filter.priority) return false;
+    if (filter.isDone !== '' && t.is_done !== (filter.isDone === 'true')) return false;
+    return true;
+  });
+
+  const handleQuickSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickForm.title.trim()) return;
+    onCreateTask({
+      ...quickForm,
+      project_id: project.id,
+      is_done: false,
+    });
+    setQuickForm({ title: '', category: 'feature', priority: 'media', due_date: '', notes: '' });
+  };
+
+  return (
+    <Drawer
+      isOpen={true}
+      onClose={onClose}
+      title={`Tarefas: ${project.name}`}
+      size="xl"
+    >
+      <div className="space-y-4 h-full flex flex-col">
+        {/* Quick Create */}
+        <form onSubmit={handleQuickSubmit} className="elevated p-4 space-y-3 flex-shrink-0">
+          <div className="flex gap-2 flex-wrap">
+            <input
+              type="text"
+              value={quickForm.title}
+              onChange={e => setQuickForm({...quickForm, title: e.target.value})}
+              placeholder="Título da tarefa..."
+              className="input flex-1 min-w-[200px]"
+              required
+            />
+            <select
+              value={quickForm.category}
+              onChange={e => setQuickForm({...quickForm, category: e.target.value as any})}
+              className="input w-32"
+            >
+              {TASK_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select
+              value={quickForm.priority}
+              onChange={e => setQuickForm({...quickForm, priority: e.target.value as any})}
+              className="input w-28"
+            >
+              {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <DatePicker
+              value={quickForm.due_date}
+              onChange={v => setQuickForm({...quickForm, due_date: v})}
+              placeholder="Vencimento"
+              className="w-36"
+            />
+            <button type="submit" className="btn-primary whitespace-nowrap">
+              <Plus className="w-3 h-3" />
+              Adicionar
+            </button>
+          </div>
+        </form>
+
+        {/* Filters & Sort */}
+        <div className="elevated p-4 flex-shrink-0">
+          <div className="flex flex-wrap gap-3 items-end">
+            <Select<string>
+              label="Categoria"
+              options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
+              value={filter.category}
+              onValueChange={(v: string) => setFilter({ ...filter, category: v })}
+            />
+            <Select<string>
+              label="Prioridade"
+              options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
+              value={filter.priority}
+              onValueChange={(v: string) => setFilter({ ...filter, priority: v })}
+            />
+            <Select<string>
+              label="Status"
+              options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
+              value={filter.isDone}
+              onValueChange={(v: string) => setFilter({ ...filter, isDone: v })}
+            />
+            {Object.values(filter).some(v => v) && (
+              <button onClick={() => setFilter({ category: '', priority: '', isDone: '' })} className="btn-secondary text-xs">
+                <X className="w-3 h-3" />
+                Limpar
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Tasks Table */}
+        <div className="elevated overflow-hidden flex-1 min-h-0">
+          <div className="overflow-x-auto overflow-y-auto h-full">
+            <table className="w-full text-left">
+              <thead className="sticky top-0 zinc-900 border-b border-zinc-800">
+                <tr>
+                  <th className="table-header w-8"></th>
+                  <th className="table-header cursor-pointer hover:text-zinc-300" onClick={() => handleSort('title')}>
+                    Tarefa {sortConfig.key === 'title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
+                  <th className="table-header hidden md:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('category')}>
+                    Categoria {sortConfig.key === 'category' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
+                  <th className="table-header hidden lg:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('priority')}>
+                    Prioridade {sortConfig.key === 'priority' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
+                  <th className="table-header hidden xl:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('due_date')}>
+                    Vencimento {sortConfig.key === 'due_date' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
+                  <th className="table-header w-24">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-zinc-500 text-sm">Nenhuma tarefa encontrada</td>
+                  </tr>
+                ) : (
+                  filteredTasks.map(task => (
+                    <tr key={task.id} className="hover:bg-zinc-800/50 transition-colors">
+                      <td className="table-cell">
+                        <input
+                          type="checkbox"
+                          checked={task.is_done}
+                          onChange={() => onUpdateTask(task.id, { is_done: !task.is_done })}
+                          className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
+                        />
+                      </td>
+                      <td className="table-cell font-medium {task.is_done ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                        {task.title}
+                        {task.notes && <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">{task.notes}</p>}
+                      </td>
+                      <td className="table-cell hidden md:table-cell"><Badge>{task.category}</Badge></td>
+                      <td className="table-cell hidden lg:table-cell"><Badge>{task.priority}</Badge></td>
+                      <td className="table-cell hidden xl:table-cell text-sm tabular-nums text-zinc-400">
+                        {task.due_date ? format(parseISO(task.due_date), 'dd/MM/yyyy', { locale: ptBR }) : '-'}
+                      </td>
+                      <td className="table-cell">
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => onUpdateTask(task.id, { is_done: !task.is_done })}
+                            className="p-1 text-zinc-500 hover:text-emerald-400 rounded hover:bg-zinc-800"
+                            aria-label={task.is_done ? 'Marcar pendente' : 'Marcar concluída'}
+                          >
+                            <CheckCircle2 className={`w-3 h-3 ${task.is_done ? 'text-emerald-400' : ''}`} />
+                          </button>
+                          <button
+                            onClick={() => onDeleteTask(task.id)}
+                            className="p-1 text-zinc-500 hover:text-rose-400 rounded hover:bg-zinc-800"
+                            aria-label="Excluir"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </Drawer>
   );
 }
 
@@ -635,7 +892,7 @@ function TasksView({
   return (
     <div className="space-y-4">
       {/* Quick Capture Bar */}
-      <form onSubmit={handleQuickCreate} className="card p-4 space-y-3">
+      <form onSubmit={handleQuickCreate} className="elevated p-4 space-y-3">
         <div className="flex gap-2 flex-wrap">
           <input
             type="text"
@@ -674,7 +931,7 @@ function TasksView({
       </form>
 
       {/* Filters */}
-      <div className="card p-4">
+      <div className="elevated p-4">
         <div className="flex flex-wrap gap-3">
           <Select<string>
             label="Projeto"
@@ -710,7 +967,7 @@ function TasksView({
       </div>
 
       {/* Tasks List */}
-      <div className="card overflow-hidden">
+      <div className="elevated overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -798,7 +1055,7 @@ function IdeasView({
   return (
     <div className="space-y-4">
       {/* Quick Capture */}
-      <div className="card p-4">
+      <div className="elevated p-4">
         <button
           onClick={() => onOpenModal({ id: '', title: '', problem_statement: '', target_audience: '', monetization_model: '', potential_score: 3, effort_score: 3, status: 'nova', promoted_project_id: null, created_at: '', user_id: '' })}
           className="btn-secondary w-full justify-start gap-2"
@@ -809,7 +1066,7 @@ function IdeasView({
       </div>
 
       {/* Ideas Table */}
-      <div className="card overflow-hidden">
+      <div className="elevated overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -936,7 +1193,7 @@ function ProjectForm({ project, onSubmit }: { project: SaasProject; onSubmit: (d
       <Input label="URL do Repositório" type="url" value={form.repo_url} onChange={e => setForm({...form, repo_url: e.target.value})} placeholder="https://github.com/..." />
       <Input label="URL de Deploy" type="url" value={form.deploy_url} onChange={e => setForm({...form, deploy_url: e.target.value})} placeholder="https://vercel.app/..." />
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => setForm({...form})} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as Partial<SaasProject> & { _cancel?: boolean })} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">{project.id ? 'Salvar' : 'Criar'}</button>
       </div>
     </form>
@@ -982,7 +1239,7 @@ function TaskForm({ task, projects, onSubmit }: { task: SaasTask; projects: Saas
         <Select label="Categoria" options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))} value={form.category} onValueChange={(v: string) => setForm({...form, category: v as 'feature' | 'bug' | 'infra' | 'marketing'})} />
         <Select label="Prioridade" options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))} value={form.priority} onValueChange={(v: string) => setForm({...form, priority: v as 'alta' | 'media' | 'baixa'})} />
       </div>
-      <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} />
+      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} />
       <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
       <label className="flex items-center gap-2 text-sm text-zinc-300">
         <input
@@ -994,7 +1251,7 @@ function TaskForm({ task, projects, onSubmit }: { task: SaasTask; projects: Saas
         Concluída
       </label>
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as Partial<SaasTask> & { _cancel?: boolean })} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">{task.id ? 'Salvar' : 'Criar'}</button>
       </div>
     </form>
@@ -1077,4 +1334,3 @@ function IdeaForm({ idea, onSubmit }: { idea: SaasIdea; onSubmit: (data: Partial
     </form>
   );
 }
-

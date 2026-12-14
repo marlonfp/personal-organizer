@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && echo '/* /index.html 200' > dist/_redirects",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -31,6 +31,7 @@
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

@@ -12,6 +12,13 @@ export default {
         mono: ['JetBrains Mono', 'monospace'],
       },
       colors: {
+        surface: {
+          1: '#09090b',
+          2: '#111113',
+          3: '#1c1c21',
+          4: '#0d0d10',
+          5: '#16161a',
+        },
         zinc: {
           950: '#09090B',
           900: '#18181B',

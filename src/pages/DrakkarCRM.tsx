@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import type { DrakkarDeal, DrakkarCommission } from '../types';
+import type { DrakkarDeal, DrakkarCommission, DrakkarDealContact } from '../types';
 import {
   Plus, Trash2, Edit, X,
   Anchor, DollarSign, GripVertical,
   ArrowUpDown, CreditCard, CheckCircle2,
-  FileText, Send, XCircle
+  FileText, Send, XCircle,
+  User, Mail, Phone, Link,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -27,6 +28,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { DatePicker } from '../components/DatePicker';
 
 const STAGES = [
   { value: 'lead', label: 'Lead', icon: Anchor },
@@ -36,7 +38,6 @@ const STAGES = [
   { value: 'perdido', label: 'Perdido', icon: XCircle },
 ] as const;
 
-const BOAT_MODELS = ['190', '255 CC', '300 CC'];
 const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
 
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -46,7 +47,7 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
     proposta: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
     negociacao: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
     pedido_fechado: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    perdido: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+    perdido: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
     prevista: 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50',
     faturada: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
     paga: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -78,7 +79,7 @@ function Modal({ isOpen, onClose, title, children, size = 'md' }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl overflow-hidden`}>
+      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
           <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
           <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
@@ -138,10 +139,9 @@ function Select<T extends string = string>({ label, options, value, onValueChang
   );
 }
 
-// Sortable Deal Card
+// Sortable Deal Card - moved outside DrakkarCRM to avoid hook issues
 interface SortableDealCardProps {
   deal: DrakkarDeal;
-  index: number;
   onEdit: (deal: DrakkarDeal) => void;
   onDelete: (deal: DrakkarDeal) => void;
 }
@@ -166,7 +166,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`card p-3 transition-colors ${isDragging ? 'shadow-lg border-zinc-600' : 'hover:bg-zinc-800/50'}`}
+      className={`elevated p-3.5 transition-colors hover:border-zinc-950-800 drag-item ${isDragging ? 'shadow-2xl shadow-black/80 scale-[1.02] border-indigo-500/50' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
@@ -182,7 +182,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
           )}
           <div className="flex items-center gap-3 text-xs text-zinc-500">
             {deal.deal_value && (
-              <span className="tabular-nums font-medium text-zinc-100">
+              <span className="tabular-nums font-medium text-zinc-50">
                 {deal.deal_value.toLocaleString('pt-BR', { style: 'currency', currency: deal.currency, minimumFractionDigits: 0 })}
               </span>
             )}
@@ -237,11 +237,8 @@ export function DrakkarCRM() {
     status: '',
     month: '',
   });
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
+  const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -253,13 +250,15 @@ export function DrakkarCRM() {
     setLoading(true);
     try {
       const userId = user.id;
-      const [{ data: dealsData }, { data: commissionsData }] = await Promise.all([
+      const [{ data: dealsData }, { data: commissionsData }, { data: contactsData }] = await Promise.all([
         supabase.from('drakkar_deals').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         supabase.from('drakkar_commissions').select('*').eq('user_id', userId).order('expected_payment_date', { ascending: true }),
+        supabase.from('drakkar_deal_contacts').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       ]);
 
       setDeals(dealsData || []);
       setCommissions(commissionsData || []);
+      setLeadContacts(contactsData || []);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -292,13 +291,14 @@ export function DrakkarCRM() {
       const { error } = await supabase.from('drakkar_deals').update(updatedDeal).eq('id', active.id);
       if (error) {
         console.error('Error updating deal stage:', error);
-        loadData(); // Reload on error
+        loadData();
       }
     }
   };
 
   // Deal actions
   const handleCreateDeal = async (data: Partial<DrakkarDeal>) => {
+    if ('_cancel' in data) { setDealModal(null); return; }
     if (!user) return;
     const { error } = await supabase.from('drakkar_deals').insert({
       ...data,
@@ -312,6 +312,7 @@ export function DrakkarCRM() {
   };
 
   const handleUpdateDeal = async (id: string, data: Partial<DrakkarDeal>) => {
+    if ('_cancel' in data) { setDealModal(null); return; }
     const { error } = await supabase.from('drakkar_deals').update(data).eq('id', id);
     if (!error) { loadData(); setDealModal(null); }
   };
@@ -324,6 +325,7 @@ export function DrakkarCRM() {
 
   // Commission actions
   const handleUpdateCommission = async (id: string, data: Partial<DrakkarCommission>) => {
+    if ('_cancel' in data) { setCommissionModal(null); return; }
     const { error } = await supabase.from('drakkar_commissions').update(data).eq('id', id);
     if (!error) { loadData(); setCommissionModal(null); }
   };
@@ -348,6 +350,18 @@ export function DrakkarCRM() {
       loadData();
     }
   };
+
+  // Contact actions
+  const handleCreateContact = async (data: Partial<DrakkarDealContact>) => {
+    if ('_cancel' in data) { if (contactForm) setContactForm(null); return; }
+    if (!user) return;
+    const { error } = await supabase.from('drakkar_deal_contacts').insert({
+      ...data,
+      user_id: user.id,
+    } as any);
+    if (!error) { loadData(); if (contactForm) setContactForm(null); }
+  };
+
 
   // Grouped deals by stage
   const dealsByStage = STAGES.reduce((acc, stage) => {
@@ -401,7 +415,10 @@ export function DrakkarCRM() {
 
       {/* Kanban Funnel */}
       <DndContext
-        sensors={sensors}
+        sensors={useSensors(
+          useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+          useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+        )}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
       >
@@ -420,15 +437,14 @@ export function DrakkarCRM() {
                   <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
                 </div>
                 <div
-                  className="min-h-[400px] bg-zinc-900/30 rounded-md p-2 space-y-3"
+                  className="min-h-[400px] zinc-700 rounded-md p-2 space-y-3"
                   role="list"
                   aria-label={`Coluna ${stage.label}`}
                 >
-                  {dealsByStage[stage.value]?.map((deal, index) => (
+                  {dealsByStage[stage.value]?.map((deal) => (
                     <SortableDealCard
                       key={deal.id}
                       deal={deal}
-                      index={index}
                       onEdit={setDealModal}
                       onDelete={d => setConfirmDelete({ type: 'deal', id: d.id, name: d.client_name })}
                     />
@@ -443,8 +459,61 @@ export function DrakkarCRM() {
         </SortableContext>
       </DndContext>
 
+      {/* LeadContacts Section */}
+      <div className="elevated pt-4">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold text-zinc-100">Contatos do Negócio</h2>
+          <button
+            onClick={() => setContactForm({ contact: null, dealId: '' })}
+            className="btn-secondary text-sm gap-1 hover:text-zinc-300"
+          >
+            <User className="w-3 h-3" />
+            Adicionar Contato
+          </button>
+        </div>
+
+        {leadContacts.length === 0 ? (
+          <p className="text-sm text-zinc-500 text-center py-4">Nenhum contato cadastrado para este negócio</p>
+        ) : (
+          <div className="space-y-2">
+            {leadContacts.map((contact) => (
+              <div key={contact.id} className="flex items-center gap-3 px-3 py-2 rounded-md zinc-900/80 text-sm">
+                <div className="flex items-center gap-2">
+                  <User className="w-3 h-3 text-zinc-400" />
+                  <span className="font-medium text-zinc-100">{contact.contact_name}</span>
+                </div>
+                {contact.contact_email && (
+                  <span className="text-zinc-400 text-xs ml-2">
+                    <Mail className="w-3 h-3 align-middle" /> {contact.contact_email}
+                  </span>
+                )}
+                {contact.contact_phone && (
+                  <span className="text-zinc-400 text-xs ml-2">
+                    <Phone className="w-3 h-3 align-middle" /> {contact.contact_phone}
+                  </span>
+                )}
+                {contact.role_title && (
+                  <span className="text-zinc-500 text-xs ml-2">
+                    <Link className="w-3 h-3 align-middle" /> {contact.role_title}
+                  </span>
+                )}
+                {contact.notes && (
+                  <span className="text-zinc-500 text-xs ml-2">
+                    <FileText className="w-3 h-3 align-middle" /> {contact.notes}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3 pt-3 border-t border-zinc-950">
+          <p className="text-xs text-zinc-500">Adicione contatos para manter o histórico de relacionamento com cada negócio.</p>
+        </div>
+      </div>
+
       {/* Commissions Panel */}
-      <div className="card">
+      <div className="elevated">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
             <CreditCard className="w-4 h-4" />
@@ -485,7 +554,7 @@ export function DrakkarCRM() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap gap-3 mb-4 p-3 bg-zinc-900/30 rounded-md">
+        <div className="flex flex-wrap gap-3 mb-4 p-3 zinc-900/30 rounded-md">
           <Select
             label="Moeda"
             options={[{ value: '', label: 'Todas' }, ...CURRENCIES.map(c => ({ value: c, label: c }))]}
@@ -609,7 +678,7 @@ export function DrakkarCRM() {
         title="Editar Comissão"
         size="md"
       >
-        {commissionModal && <CommissionForm commission={commissionModal} onSubmit={handleUpdateCommission} />}
+        {commissionModal && <CommissionForm commission={commissionModal} onSubmit={handleUpdateCommission} onCancel={() => setCommissionModal(null)} />}
       </Modal>
 
       {/* Launch to Finance Modal */}
@@ -619,7 +688,17 @@ export function DrakkarCRM() {
         title="Lançar Comissão no Financeiro Pessoal"
         size="md"
       >
-        {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} />}
+        {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} onCancel={() => setLaunchToFinance(null)} />}
+      </Modal>
+
+      {/* Contact Modal */}
+      <Modal
+        isOpen={!!contactForm?.contact}
+        onClose={() => setContactForm(null)}
+        title={contactForm?.contact ? (contactForm.contact.id ? 'Editar Contato' : 'Novo Contato') : ''}
+        size="md"
+      >
+        {contactForm && <ContactForm contact={contactForm.contact} onSubmit={handleCreateContact} />}
       </Modal>
 
       {/* Confirm Delete Modal */}
@@ -672,8 +751,8 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       stage: form.stage as any,
       deal_value: form.deal_value ? parseFloat(form.deal_value) : null,
       currency: form.currency as any,
-      commission_rate: parseFloat(form.commission_rate),
-      expected_payment_days: parseInt(form.expected_payment_days),
+      commission_rate: form.commission_rate ? parseFloat(form.commission_rate) : null,
+      expected_payment_days: form.expected_payment_days ? parseInt(form.expected_payment_days) : null,
       notes: form.notes || null,
     });
   };
@@ -686,7 +765,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       <div className="grid grid-cols-2 gap-4">
         <Select<string>
           label="Modelo do Barco"
-          options={BOAT_MODELS.map(m => ({ value: m, label: m }))}
+          options={['190', '255 CC', '300 CC'].map(m => ({ value: m, label: m }))}
           value={form.boat_model}
           onValueChange={(v: string) => setForm({...form, boat_model: v})}
         />
@@ -713,7 +792,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
       <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
 
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">{deal.id ? 'Salvar' : 'Criar'}</button>
       </div>
     </form>
@@ -721,7 +800,7 @@ function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Part
 }
 
 // Commission Form
-function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommission; onSubmit: (id: string, data: Partial<DrakkarCommission>) => void }) {
+function CommissionForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (id: string, data: Partial<DrakkarCommission>) => void; onCancel: () => void }) {
   const [form, setForm] = useState({
     status: commission.status,
     expected_payment_date: commission.expected_payment_date,
@@ -749,12 +828,12 @@ function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommissio
         value={form.status}
         onValueChange={(v: DrakkarCommission['status']) => setForm({...form, status: v})}
       />
-      <Input label="Data Prevista de Pagamento" type="date" value={form.expected_payment_date} onChange={e => setForm({...form, expected_payment_date: e.target.value})} required />
+      <DatePicker label="Data Prevista de Pagamento" value={form.expected_payment_date} onChange={v => setForm({...form, expected_payment_date: v})} required />
       {form.status === 'paga' && (
-        <Input label="Data Real do Pagamento" type="date" value={form.paid_at} onChange={e => setForm({...form, paid_at: e.target.value})} />
+        <DatePicker label="Data Real do Pagamento" value={form.paid_at} onChange={v => setForm({...form, paid_at: v})} />
       )}
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">Salvar</button>
       </div>
     </form>
@@ -762,7 +841,7 @@ function CommissionForm({ commission, onSubmit }: { commission: DrakkarCommissio
 }
 
 // Launch to Finance Form
-function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarCommission; onSubmit: (commission: DrakkarCommission, amountBRL: number, category: string) => void }) {
+function LaunchToFinanceForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (commission: DrakkarCommission, amountBRL: number, category: string) => void; onCancel: () => void }) {
   const [form, setForm] = useState({
     amount_brl: commission.commission_amount.toString(),
     due_date: commission.expected_payment_date,
@@ -776,7 +855,7 @@ function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarComm
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-3 bg-zinc-800/50 rounded-md">
+      <div className="p-3 zinc-900/80 rounded-md">
         <p className="text-xs text-zinc-500">Comissão Original</p>
         <p className="font-medium text-emerald-400 tabular-nums">
           {commission.commission_amount.toLocaleString('pt-BR', { style: 'currency', currency: commission.currency, minimumFractionDigits: 2 })}
@@ -785,7 +864,7 @@ function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarComm
       </div>
 
       <Input label="Valor em BRL" type="number" step="0.01" value={form.amount_brl} onChange={e => setForm({...form, amount_brl: e.target.value})} required />
-      <Input label="Data de Vencimento" type="date" value={form.due_date} onChange={e => setForm({...form, due_date: e.target.value})} required />
+      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
       <Input label="Categoria" value={form.category} onChange={e => setForm({...form, category: e.target.value})} />
 
       <p className="text-xs text-zinc-500">
@@ -793,11 +872,49 @@ function LaunchToFinanceForm({ commission, onSubmit }: { commission: DrakkarComm
       </p>
 
       <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button type="submit" className="btn-primary">
           <ArrowUpDown className="w-3 h-3" />
           Lançar no Financeiro
         </button>
+      </div>
+    </form>
+  );
+}
+
+// Contact Form
+function ContactForm({ contact, onSubmit }: { contact: DrakkarDealContact | null; onSubmit: (data: Partial<DrakkarDealContact>) => void }) {
+  const [form, setForm] = useState({
+    contact_name: contact?.contact_name || '',
+    contact_email: contact?.contact_email || '',
+    contact_phone: contact?.contact_phone || '',
+    role_title: contact?.role_title || '',
+    notes: contact?.notes || '',
+    deal_id: contact?.deal_id || '',
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      contact_name: form.contact_name,
+      contact_email: form.contact_email || null,
+      contact_phone: form.contact_phone || null,
+      role_title: form.role_title || null,
+      notes: form.notes || null,
+      deal_id: form.deal_id,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <Input label="Nome do Contato" value={form.contact_name} onChange={e => setForm({...form, contact_name: e.target.value})} required />
+      <Input label="Email" value={form.contact_email} onChange={e => setForm({...form, contact_email: e.target.value})} placeholder="Ex: joao@exemplo.com" />
+      <Input label="Telefone" value={form.contact_phone} onChange={e => setForm({...form, contact_phone: e.target.value})} placeholder="Ex: +55 11 99999-9999" />
+      <Input label="Cargo/Função" value={form.role_title} onChange={e => setForm({...form, role_title: e.target.value})} placeholder="Ex: Gerente Comercial" />
+      <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
+      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
+        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
+        <button type="submit" className="btn-primary">{contact?.id ? 'Atualizar' : 'Salvar'}</button>
       </div>
     </form>
   );

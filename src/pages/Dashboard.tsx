@@ -5,13 +5,21 @@ import {
   TrendingUp, Target, DollarSign,
   ArrowUpRight, ChevronRight, Anchor
 } from 'lucide-react';
-import { format, endOfMonth, addMonths, isBefore, isAfter, parseISO } from 'date-fns';
+import { format, endOfMonth, addMonths, isBefore, isAfter, parseISO, addDays, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface LucideIconProps {
   className?: string;
   strokeWidth?: number;
   [key: string]: any;
+}
+
+interface UpcomingTask {
+  date: string;
+  label: string;
+  projectName?: string;
+  priority?: string;
+  category?: string;
 }
 
 function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zinc-100' }: {
@@ -23,10 +31,10 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   color?: string;
 }) {
   return (
-    <div className="card">
+    <div className="elevated group hover:border-zinc-950-800 transition-colors">
       <div className="flex items-start justify-between">
         <div>
-          <p className="label">{label}</p>
+          <p className="kpi-label">{label}</p>
           <p className={`kpi-value mt-1 ${color}`}>{value}</p>
           {(trend || trendLabel) && (
             <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
@@ -35,7 +43,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 bg-zinc-800/50 rounded-md">
+        <div className="p-2 zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
           <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
         </div>
       </div>
@@ -43,12 +51,15 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   );
 }
 
-function UpcomingItem({ date, label, amount, type, href }: {
+function UpcomingItem({ date, label, amount, type, href, projectName, priority, category }: {
   date: string;
   label: string;
   amount?: number;
   type: 'saas' | 'drakkar' | 'financeiro';
   href?: string;
+  projectName?: string;
+  priority?: string;
+  category?: string;
 }) {
   const icons = {
     saas: Target,
@@ -57,17 +68,37 @@ function UpcomingItem({ date, label, amount, type, href }: {
   };
   const Icon = icons[type];
 
+  const priorityColors = {
+    alta: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+    media: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+    baixa: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+  };
+
   return (
     <a
       href={href || '#'}
-      className="flex items-center gap-3 px-3 py-2 hover:bg-zinc-800/50 rounded-md transition-colors group"
+      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-900/60 rounded-md transition-colors group border border-zinc-800/30"
     >
-      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/50 rounded-md">
+      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
         <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-zinc-100 truncate">{label}</p>
-        <p className="text-xs text-zinc-500">{format(parseISO(date), 'dd/MM', { locale: ptBR })}</p>
+        <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1">
+          <span>{format(parseISO(date), 'dd/MM', { locale: ptBR })}</span>
+          {projectName && <span className="text-zinc-600">·</span>}
+          {projectName && <span className="truncate max-w-[120px]">{projectName}</span>}
+          {priority && (
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${priorityColors[priority as keyof typeof priorityColors] || 'text-zinc-400 bg-zinc-800/50 border-zinc-700/20'}`}>
+              {priority}
+            </span>
+          )}
+          {category && !priority && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-600 bg-zinc-800/50 border border-zinc-700/20">
+              {category}
+            </span>
+          )}
+        </div>
       </div>
       {amount !== undefined && (
         <span className={`tabular-nums text-sm font-medium ${type === 'financeiro' && amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
@@ -93,7 +124,7 @@ export function Dashboard() {
   const [upcoming, setUpcoming] = useState<{
     financeiro: Array<{ date: string; label: string; amount: number }>;
     drakkar: Array<{ date: string; label: string; amount: number }>;
-    saas: Array<{ date: string; label: string }>;
+    saas: Array<UpcomingTask>;
   }>({ financeiro: [], drakkar: [], saas: [] });
 
   useEffect(() => {
@@ -106,24 +137,34 @@ export function Dashboard() {
     setLoading(true);
     try {
       const today = new Date();
+      const fiveDaysLater = addDays(today, 5);
       const sixtyDaysLater = addMonths(today, 2);
       const userId = user.id;
 
       // SaaS Projects & Tasks
       const [{ data: projects }, { data: tasks }] = await Promise.all([
-        supabase.from('saas_projects').select('mrr_target').eq('user_id', userId).neq('status', 'pausado'),
-        supabase.from('saas_tasks').select('id, project_id, due_date, is_done').eq('user_id', userId).eq('is_done', false),
+        supabase.from('saas_projects').select('id, name, mrr_target').eq('user_id', userId).neq('status', 'pausado'),
+        supabase.from('saas_tasks').select('id, title, project_id, due_date, is_done, category, priority').eq('user_id', userId).eq('is_done', false),
       ]);
 
       const mrrTarget = projects?.reduce((sum, p) => sum + (p.mrr_target || 0), 0) || 0;
       const pendingTasks = tasks?.length || 0;
 
-      // Upcoming SaaS tasks (next 5)
-      const upcomingSaaS = tasks
-        ?.filter(t => t.due_date && isBefore(parseISO(t.due_date), sixtyDaysLater))
+      // Create project name map
+      const projectMap = new Map(projects?.map(p => [p.id, p.name]) || []);
+
+      // Upcoming SaaS tasks (next 5 days) - show top 5
+      const upcomingSaaS: UpcomingTask[] = tasks
+        ?.filter(t => t.due_date && isBefore(parseISO(t.due_date), fiveDaysLater) && !isBefore(parseISO(t.due_date), startOfDay(today)))
         .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
         .slice(0, 5)
-        .map(t => ({ date: t.due_date!, label: `Tarefa #${t.id.slice(0, 8)}` })) || [];
+        .map(t => ({
+          date: t.due_date!,
+          label: t.title,
+          projectName: projectMap.get(t.project_id),
+          priority: t.priority,
+          category: t.category,
+        })) || [];
 
       // Drakkar Active Pipeline
       const { data: activeDeals } = await supabase
@@ -267,7 +308,7 @@ export function Dashboard() {
               Ver todos <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.financeiro.length > 0 ? (
               upcoming.financeiro.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="financeiro" href="/financeiro" />
@@ -286,7 +327,7 @@ export function Dashboard() {
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.drakkar.length > 0 ? (
               upcoming.drakkar.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="drakkar" href="/drakkar" />
@@ -305,7 +346,7 @@ export function Dashboard() {
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-zinc-800/60 space-y-0">
             {upcoming.saas.length > 0 ? (
               upcoming.saas.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="saas" href="/saas" />
@@ -319,4 +360,3 @@ export function Dashboard() {
     </div>
   );
 }
-
