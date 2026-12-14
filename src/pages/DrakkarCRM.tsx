@@ -22,9 +22,7 @@ import {
 } from '@dnd-kit/core';
 import {
   arrayMove,
-  SortableContext,
   sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -162,6 +160,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
     opacity: isDragging ? 0.5 : 1,
   };
 
+  // We use the id from props since we're NOT using SortableContext for this component
   return (
     <div
       ref={setNodeRef}
@@ -422,41 +421,36 @@ export function DrakkarCRM() {
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext
-          items={deals.map(d => d.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-thin">
-            {STAGES.map((stage) => (
-              <div key={stage.value} className="flex-shrink-0 w-80">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <stage.icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
-                    <Badge>{stage.label}</Badge>
-                  </div>
-                  <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
+        <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-thin">
+          {STAGES.map((stage) => (
+            <div key={stage.value} className="flex-shrink-0 w-80">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <stage.icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
+                  <Badge>{stage.label}</Badge>
                 </div>
-                <div
-                  className="min-h-[400px] zinc-700 rounded-md p-2 space-y-3"
-                  role="list"
-                  aria-label={`Coluna ${stage.label}`}
-                >
-                  {dealsByStage[stage.value]?.map((deal) => (
-                    <SortableDealCard
-                      key={deal.id}
-                      deal={deal}
-                      onEdit={setDealModal}
-                      onDelete={d => setConfirmDelete({ type: 'deal', id: d.id, name: d.client_name })}
-                    />
-                  ))}
-                  {dealsByStage[stage.value]?.length === 0 && (
-                    <p className="text-xs text-zinc-500 text-center py-8">Arraste negócios para cá</p>
-                  )}
-                </div>
+                <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
               </div>
-            ))}
-          </div>
-        </SortableContext>
+              <div
+                className="min-h-[400px] zinc-700 rounded-md p-2 space-y-3"
+                role="list"
+                aria-label={`Coluna ${stage.label}`}
+              >
+                {dealsByStage[stage.value]?.map((deal) => (
+                  <SortableDealCard
+                    key={deal.id}
+                    deal={deal}
+                    onEdit={setDealModal}
+                    onDelete={d => setConfirmDelete({ type: 'deal', id: d.id, name: d.client_name })}
+                  />
+                ))}
+                {dealsByStage[stage.value]?.length === 0 && (
+                  <p className="text-xs text-zinc-500 text-center py-8">Arraste negócios para cá</p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </DndContext>
 
       {/* LeadContacts Section */}
