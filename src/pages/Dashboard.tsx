@@ -43,7 +43,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors">
+        <div className="p-2 zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
           <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
         </div>
       </div>
