@@ -139,10 +139,9 @@ function Select<T extends string = string>({ label, options, value, onValueChang
   );
 }
 
-// Sortable Deal Card
+// Sortable Deal Card - moved outside DrakkarCRM to avoid hook issues
 interface SortableDealCardProps {
   deal: DrakkarDeal;
-  index: number;
   onEdit: (deal: DrakkarDeal) => void;
   onDelete: (deal: DrakkarDeal) => void;
 }
@@ -442,11 +441,10 @@ export function DrakkarCRM() {
                   role="list"
                   aria-label={`Coluna ${stage.label}`}
                 >
-                  {dealsByStage[stage.value]?.map((deal, index) => (
+                  {dealsByStage[stage.value]?.map((deal) => (
                     <SortableDealCard
                       key={deal.id}
                       deal={deal}
-                      index={index}
                       onEdit={setDealModal}
                       onDelete={d => setConfirmDelete({ type: 'deal', id: d.id, name: d.client_name })}
                     />
