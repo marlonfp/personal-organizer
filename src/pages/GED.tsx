@@ -337,6 +337,7 @@ export function GED() {
 
   // Filtrar pastas únicas para o filtro
   const uniqueFolders = useMemo(() => {
+    if (!Array.isArray(documents)) return [];
     return [...new Set(documents.map(doc => doc.folder_path).filter(Boolean))];
   }, [documents]);
 

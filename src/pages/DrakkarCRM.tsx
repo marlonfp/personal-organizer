@@ -239,6 +239,12 @@ export function DrakkarCRM() {
   const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
   const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
 
+  // DRAG AND DROP SENSORS - Must be called at the top level
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
   useEffect(() => {
     if (!user) return;
     loadData();
@@ -414,10 +420,7 @@ export function DrakkarCRM() {
 
       {/* Kanban Funnel */}
       <DndContext
-        sensors={useSensors(
-          useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-          useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-        )}
+        sensors={sensors}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
       >
