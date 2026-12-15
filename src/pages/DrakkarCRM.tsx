@@ -435,7 +435,14 @@ export function DrakkarCRM() {
                 <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
               </div>
               <div
-                className="min-h-[400px] zinc-700 rounded-md p-2 space-y-3"
+                className={`min-h-[400px] rounded-md p-2 space-y-3 ${
+                  stage.value === 'lead' ? 'bg-zinc-800/30' :
+                  stage.value === 'proposta' ? 'bg-blue-500/10 border border-blue-500/20' :
+                  stage.value === 'negociacao' ? 'bg-amber-500/10 border border-amber-500/20' :
+                  stage.value === 'pedido_fechado' ? 'bg-emerald-500/10 border border-emerald-500/20' :
+                  stage.value === 'perdido' ? 'bg-rose-500/10 border border-rose-500/20' :
+                  'bg-zinc-800/30'
+                }`}
                 role="list"
                 aria-label={`Coluna ${stage.label}`}
               >

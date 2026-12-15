@@ -22,17 +22,18 @@ interface UpcomingTask {
   category?: string;
 }
 
-function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zinc-100' }: {
+function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zinc-100', iconColor = 'text-zinc-400' }: {
   label: string;
   value: string | number;
   icon: React.ComponentType<LucideIconProps>;
   trend?: string;
   trendLabel?: string;
   color?: string;
+  iconColor?: string;
 }) {
   return (
-    <div className="elevated group hover:border-zinc-950-800 transition-colors">
-      <div className="flex items-start justify-between">
+    <div className="elevated group hover:border-zinc-700/50 transition-colors">
+      <div className="flex items-center justify-between">
         <div>
           <p className="kpi-label">{label}</p>
           <p className={`kpi-value mt-1 ${color}`}>{value}</p>
@@ -43,8 +44,8 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
-          <Icon className="w-5 h-5 text-zinc-400" strokeWidth={1.75} />
+        <div className="p-2 bg-zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
+          <Icon className={`w-5 h-5 ${iconColor}`} strokeWidth={1.75} />
         </div>
       </div>
     </div>
@@ -276,6 +277,7 @@ export function Dashboard() {
           icon={Target}
           trend={`${kpis.pendingTasks} tarefas`}
           trendLabel="pendentes"
+          iconColor="text-indigo-400"
         />
         <KPICard
           label="Funil Ativo Drakkar"
@@ -283,18 +285,21 @@ export function Dashboard() {
           icon={DollarSign}
           trend={`${kpis.upcomingCommissions.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}`}
           trendLabel="comissões 60d"
+          iconColor="text-amber-400"
         />
         <KPICard
           label="Saldo Atual (Realizado)"
           value={kpis.currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
           icon={TrendingUp}
           color={kpis.currentBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+          iconColor={kpis.currentBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
         />
         <KPICard
           label="Saldo Projetado (Mês)"
           value={kpis.projectedBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
           icon={ArrowUpRight}
           color={kpis.projectedBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+          iconColor={kpis.projectedBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}
         />
       </div>
 
