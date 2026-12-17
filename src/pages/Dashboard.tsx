@@ -33,8 +33,8 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
 }) {
   return (
     <div className="elevated group hover:border-zinc-700/50 transition-colors">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex-1 min-w-0">
           <p className="kpi-label">{label}</p>
           <p className={`kpi-value mt-1 ${color}`}>{value}</p>
           {(trend || trendLabel) && (
@@ -44,8 +44,8 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
             </p>
           )}
         </div>
-        <div className="p-2 bg-zinc-900/80 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
-          <Icon className={`w-5 h-5 ${iconColor}`} strokeWidth={1.75} />
+        <div className="flex-shrink-0 w-12 h-12 bg-zinc-900/80 rounded-lg group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
+          <Icon className={`w-6 h-6 ${iconColor}`} strokeWidth={1.75} />
         </div>
       </div>
     </div>
@@ -80,7 +80,7 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
       href={href || '#'}
       className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-900/60 rounded-md transition-colors group border border-zinc-800/30"
     >
-      <div className="flex items-center justify-center w-8 h-8 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors">
+      <div className="flex-shrink-0 w-9 h-9 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
         <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
       </div>
       <div className="flex-1 min-w-0">
@@ -106,7 +106,7 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
           {amount > 0 ? '+' : ''}{amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
         </span>
       )}
-      <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors" />
+      <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors flex-shrink-0" />
     </a>
   );
 }
