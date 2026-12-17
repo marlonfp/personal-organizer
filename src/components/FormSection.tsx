@@ -17,7 +17,7 @@ export function FormSection({
     <fieldset className={`space-y-4 ${className || ''}`}>
       <legend className="label">{title}</legend>
       {description && <p className="text-xs text-zinc-500">{description}</p>}
-      <div className="space-y-4">{children}</div>
+      <div className="space-y-4 sm:space-y-5">{children}</div>
     </fieldset>
   );
 }
@@ -61,9 +61,12 @@ interface FormActionsProps {
 export function FormActions({ children, className, fullWidth = false }: FormActionsProps) {
   return (
     <div
-      className={`flex items-center justify-end gap-2 pt-4 border-t border-zinc-800 ${fullWidth ? 'flex-wrap' : ''} ${className || ''}`}
+      className={`flex items-center justify-end gap-2 sm:gap-3 pt-4 sm:pt-6 border-t border-zinc-800/50 ${fullWidth ? 'flex-col sm:flex-row items-stretch sm:items-center' : ''} ${className || ''}`}
     >
       {children}
     </div>
   );
 }
+
+// Export types for convenience
+export type { FormSectionProps, FormGridProps, FormActionsProps };

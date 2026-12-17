@@ -10,9 +10,9 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   return (
     <ModalProvider>
-      <div className="min-h-screen zinc-950 flex">
+      <div className="min-h-screen bg-zinc-950 flex">
         <Sidebar />
-        <main className="flex-1 lg:ml-60 min-w-0">
+        <main className="flex-1 lg:ml-64 min-w-0">
           <div className="p-4 lg:p-6">
             {children || <Outlet />}
           </div>

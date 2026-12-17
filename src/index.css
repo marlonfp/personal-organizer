@@ -28,8 +28,8 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: zinc-950;
-  color: zinc-50;
+  background: var(--color-zinc-950);
+  color: var(--color-zinc-50);
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
@@ -38,7 +38,7 @@ html, body {
 
 @layer components {
   .card {
-    @apply bg-zinc-950 border border-zinc-800/30 rounded-xl p-5;
+    @apply bg-zinc-900/50 border border-zinc-800/50 rounded-xl p-4 lg:p-6 transition-all duration-200;
   }
 
   .card:hover {
@@ -46,32 +46,32 @@ html, body {
   }
 
   .elevated {
-    @apply bg-zinc-800 border border-zinc-700/30 rounded-xl p-5;
+    @apply bg-zinc-900 border border-zinc-800 rounded-xl p-4 lg:p-6 shadow-xl;
   }
 
   .btn-primary {
-    @apply bg-indigo-500 text-white font-medium rounded-lg px-4 py-2.5 hover:bg-indigo-600 active:bg-indigo-700 transition-all duration-150 text-sm;
+    @apply bg-indigo-600 text-white font-medium rounded-lg px-4 py-2.5 hover:bg-indigo-500 active:scale-[0.98] transition-all duration-150 text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .btn-secondary {
-    @apply bg-zinc-900 border border-zinc-800 text-zinc-50 font-medium rounded-lg px-4 py-2.5 hover:bg-zinc-800/60 active:bg-zinc-700/60 transition-all duration-150 text-sm;
+    @apply bg-zinc-800 border border-zinc-700 text-zinc-50 font-medium rounded-lg px-4 py-2.5 hover:bg-zinc-700 active:scale-[0.98] transition-all duration-150 text-sm flex items-center justify-center gap-2;
   }
 
   .btn-ghost {
-    @apply text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/50 rounded-lg px-3 py-2 transition-all duration-150 text-sm;
+    @apply text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800/50 rounded-lg px-3 py-2 transition-all duration-150 text-sm flex items-center justify-center gap-2;
   }
 
   .input {
-    @apply bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-2.5 text-zinc-50 placeholder-zinc-500;
+    @apply bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-2.5 text-zinc-50 placeholder-zinc-500 w-full;
     @apply outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/70 transition-all duration-150 text-sm;
   }
 
   .label {
-    @apply text-xs uppercase tracking-wider text-zinc-500 font-semibold;
+    @apply text-xs uppercase tracking-wider text-zinc-500 font-semibold block mb-1.5;
   }
 
   .kpi-value {
-    @apply text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight font-mono;
+    @apply text-2xl lg:text-3xl font-semibold text-zinc-50 tabular-nums tracking-tight font-mono;
   }
 
   .kpi-label {
@@ -86,24 +86,28 @@ html, body {
     @apply py-3 px-4 text-sm text-zinc-50 border-t border-zinc-800/30;
   }
 
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border;
+  }
+
   .badge-neutral {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 bg-zinc-800/30 border border-zinc-700/30;
+    @apply text-zinc-400 bg-zinc-800/50 border-zinc-700/50;
   }
 
   .badge-success {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20;
+    @apply text-emerald-400 bg-emerald-500/10 border-emerald-500/20;
   }
 
   .badge-warning {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20;
+    @apply text-amber-400 bg-amber-500/10 border-amber-500/20;
   }
 
   .badge-danger {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20;
+    @apply text-rose-400 bg-rose-500/10 border-rose-500/20;
   }
 
   .badge-accent {
-    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20;
+    @apply text-indigo-400 bg-indigo-500/10 border-indigo-500/20;
   }
 
   .glass {
@@ -126,7 +130,7 @@ html, body {
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: zinc-700 transparent;
+    scrollbar-color: var(--color-zinc-700) transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -139,12 +143,12 @@ html, body {
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: zinc-700;
+    background-color: var(--color-zinc-700);
     border-radius: 3px;
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: zinc-600;
+    background-color: var(--color-zinc-600);
   }
 
   .transition-smooth {
@@ -156,10 +160,9 @@ html, body {
   }
 
   .shadow-elevated {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
   }
 
-  /* Tabular numbers utility */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
