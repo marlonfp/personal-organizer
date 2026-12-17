@@ -28,7 +28,10 @@ export function Drawer({
   showCloseButton = true,
   position = 'right',
 }: DrawerProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  const desktopPanelRef = useRef<HTMLDivElement>(null);
+  const mobilePanelRef = useRef<HTMLDivElement>(null);
+  const desktopBodyRef = useRef<HTMLDivElement>(null);
+  const mobileBodyRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -37,10 +40,17 @@ export function Drawer({
     previousActiveElement.current = document.activeElement as HTMLElement;
     document.body.style.overflow = 'hidden';
 
-    const focusable = panelRef.current?.querySelector<HTMLElement>(
+    // Focus first focusable element in the BODY (not header)
+    const focusDesktop = desktopBodyRef.current?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
-    setTimeout(() => focusable?.focus(), 0);
+    const focusMobile = mobileBodyRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    setTimeout(() => {
+      focusDesktop?.focus();
+      focusMobile?.focus();
+    }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -67,7 +77,7 @@ export function Drawer({
     >
       <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm pointer-events-auto animate-in fade-in-100 duration-150" />
       <div
-        ref={panelRef}
+        ref={desktopPanelRef}
         className={`fixed inset-y-0 ${position === 'right' ? 'right-0' : 'left-0'} pointer-events-auto z-50 flex flex-col overflow-hidden animate-in duration-200
           hidden sm:block
           ${position === 'right' ? 'slide-in-from-right-full' : 'slide-in-from-left-full'}
@@ -84,19 +94,23 @@ export function Drawer({
               onClick={onClose}
               className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
               aria-label="Fechar"
+              tabIndex={-1}
             >
               <X className="w-5 h-5" />
             </button>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+        <div
+          ref={desktopBodyRef}
+          className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin"
+        >
           {children}
         </div>
       </div>
 
       {/* Mobile Bottom Sheet */}
       <div
-        ref={panelRef}
+        ref={mobilePanelRef}
         className={`fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden animate-in duration-200 slide-in-from-bottom-4 sm:hidden`}
         style={{ maxHeight: '85vh' }}
         role="dialog"
@@ -110,12 +124,16 @@ export function Drawer({
               onClick={onClose}
               className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
               aria-label="Fechar"
+              tabIndex={-1}
             >
               <X className="w-5 h-5" />
             </button>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto p-4 bg-zinc-900 scrollbar-thin">
+        <div
+          ref={mobileBodyRef}
+          className="flex-1 overflow-y-auto p-4 bg-zinc-900 scrollbar-thin"
+        >
           {children}
         </div>
       </div>

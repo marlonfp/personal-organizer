@@ -22,6 +22,7 @@ const sizes = {
 export function Modal({ isOpen, onClose, title, children, size = 'md', showCloseButton = true }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -30,8 +31,8 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
     previousActiveElement.current = document.activeElement as HTMLElement;
     document.body.style.overflow = 'hidden';
 
-    // Focus the close button or first focusable element
-    const focusable = contentRef.current?.querySelector<HTMLElement>(
+    // Focus the first focusable element in the MODAL BODY (not header)
+    const focusable = bodyRef.current?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
     setTimeout(() => focusable?.focus(), 0);
@@ -40,9 +41,9 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
       if (e.key === 'Escape') {
         onClose();
       }
-      // Trap focus within modal
-      if (e.key === 'Tab' && contentRef.current) {
-        const focusableElements = contentRef.current.querySelectorAll<HTMLElement>(
+      // Trap focus within modal body
+      if (e.key === 'Tab' && bodyRef.current) {
+        const focusableElements = bodyRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
         const firstElement = focusableElements[0];
@@ -71,7 +72,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
   return createPortal(
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-zinc-950/80 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}
@@ -81,21 +82,25 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
     >
       <div
         ref={contentRef}
-        className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden animate-in fade-in-100 zoom-in-95 duration-150`}
+        className={`${sizes[size]} w-full zinc-900 border-t sm:border border-zinc-800 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden animate-in fade-in-100 slide-in-from-bottom-4 sm:slide-in-from-bottom-10 duration-200`}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <h2 id="modal-title" className="text-sm font-semibold text-zinc-100">{title}</h2>
+        <div className="flex items-center justify-between px-4 py-4 sm:py-3 border-b border-zinc-800/50">
+          <h2 id="modal-title" className="text-base font-semibold text-zinc-100">{title}</h2>
           {showCloseButton && (
             <button
               onClick={onClose}
-              className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800 transition-colors"
+              className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
               aria-label="Fechar"
+              tabIndex={-1}
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           )}
         </div>
-        <div className="p-4 max-h-[70vh] overflow-y-auto">
+        <div
+          ref={bodyRef}
+          className="p-4 sm:p-6 max-h-[80vh] sm:max-h-[70vh] overflow-y-auto scrollbar-thin"
+        >
           {children}
         </div>
       </div>
