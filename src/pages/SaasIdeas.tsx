@@ -6,11 +6,17 @@ import {
   Plus, Trash2, Edit, ArrowRight, GitBranch, Globe,
   X,
   Star, Zap, Clock,
-  List, Lightbulb, FolderKanban, CheckCircle2
+  List, Lightbulb, FolderKanban, CheckCircle2,
+  Save
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { DatePicker } from '../components/DatePicker';
+import { Modal } from '../components/Modal';
+import { Drawer } from '../components/Drawer';
+import { FormField } from '../components/FormField';
+import { FormSection, FormGrid, FormActions } from '../components/FormSection';
+import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
 
 const STATUS_OPTIONS: Array<{ value: SaasProject['status']; label: string }> = [
   { value: 'ideia', label: 'Ideia' },
@@ -23,8 +29,37 @@ const STATUS_OPTIONS: Array<{ value: SaasProject['status']; label: string }> = [
 const TASK_CATEGORIES = ['feature', 'bug', 'infra', 'marketing'] as const;
 const TASK_PRIORITIES = ['alta', 'media', 'baixa'] as const;
 
+interface ProjectFormData {
+  name: string;
+  description: string;
+  status: SaasProject['status'];
+  repo_url: string;
+  deploy_url: string;
+  mrr_target: string;
+  priority: string;
+}
+
+interface TaskFormData {
+  title: string;
+  project_id: string;
+  category: SaasTask['category'];
+  priority: SaasTask['priority'];
+  due_date: string;
+  notes: string;
+  is_done: boolean;
+}
+
+interface IdeaFormData {
+  title: string;
+  problem_statement: string;
+  target_audience: string;
+  monetization_model: string;
+  potential_score: number;
+  effort_score: number;
+}
+
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium';
+  const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
   const statusColors: Record<string, string> = {
     ideia: 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50',
     mvp: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
@@ -46,120 +81,9 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
 
   const key = typeof children === 'string' ? children.toLowerCase().replace(' ', '_') : '';
   return (
-    <span className={`${baseClasses} border ${statusColors[key] || 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50'} ${className}`}>
+    <span className={`${baseClasses} ${statusColors[key] || 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50'} ${className}`}>
       {children}
     </span>
-  );
-}
-
-function Modal({ isOpen, onClose, title, children, size = 'md' }: {
-  isOpen: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
-}) {
-  if (!isOpen) return null;
-
-  const sizes = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
-          <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="p-4 max-h-[70vh] overflow-y-auto">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Drawer({ isOpen, onClose, title, children, size = 'lg' }: {
-  isOpen: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-  size?: 'md' | 'lg' | 'xl';
-}) {
-  if (!isOpen) return null;
-
-  const sizes = {
-    md: 'w-96',
-    lg: 'w-[480px]',
-    xl: 'w-[640px]',
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-end pointer-events-none">
-      <div className="fixed inset-0 bg-zinc-950/80 pointer-events-auto" onClick={onClose} />
-      <div className="fixed inset-y-0 right-0 pointer-events-auto z-50 flex flex-col overflow-hidden" style={{ width: sizes[size] }}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 flex-shrink-0">
-          <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
-          <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Input({ label, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <input className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-function Textarea({ label, error, className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <textarea className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''} ${className || ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-interface SelectProps<T extends string = string> {
-  label: string;
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onValueChange: (value: T) => void;
-  error?: string;
-}
-
-function Select<T extends string = string>({ label, options, value, onValueChange, error, ...props }: SelectProps<T> & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'>) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <select
-        value={value}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onValueChange(e.target.value as T)}
-        className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`}
-        {...props}
-      >
-        {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-      </select>
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
   );
 }
 
@@ -186,6 +110,63 @@ export function SaasIdeas() {
     category: '',
     priority: '',
     isDone: '',
+  });
+
+  // Persistence hooks
+  const projectStorageKey = createFormStorageKey('saas', 'project');
+  const {
+    formData: projectFormData,
+    updateField: updateProjectField,
+    clear: clearProjectForm,
+    reset: resetProjectForm,
+  } = useFormPersistence<ProjectFormData>({
+    storageKey: projectStorageKey,
+    initialData: {
+      name: '',
+      description: '',
+      status: 'ideia',
+      repo_url: '',
+      deploy_url: '',
+      mrr_target: '',
+      priority: '2',
+    },
+  });
+
+  const taskStorageKey = createFormStorageKey('saas', 'task');
+  const {
+    formData: taskFormData,
+    updateField: updateTaskField,
+    clear: clearTaskForm,
+    reset: resetTaskForm,
+  } = useFormPersistence<TaskFormData>({
+    storageKey: taskStorageKey,
+    initialData: {
+      title: '',
+      project_id: '',
+      category: 'feature',
+      priority: 'media',
+      due_date: '',
+      notes: '',
+      is_done: false,
+    },
+  });
+
+  const ideaStorageKey = createFormStorageKey('saas', 'idea');
+  const {
+    formData: ideaFormData,
+    updateField: updateIdeaField,
+    clear: clearIdeaForm,
+    reset: resetIdeaForm,
+  } = useFormPersistence<IdeaFormData>({
+    storageKey: ideaStorageKey,
+    initialData: {
+      title: '',
+      problem_statement: '',
+      target_audience: '',
+      monetization_model: '',
+      potential_score: 3,
+      effort_score: 3,
+    },
   });
 
   useEffect(() => {
@@ -216,7 +197,7 @@ export function SaasIdeas() {
 
   // Project actions
   const handleCreateProject = async (data: Partial<SaasProject>) => {
-    if ('_cancel' in data) { setProjectDrawer(null); return; }
+    if ('_cancel' in data) { setProjectDrawer(null); clearProjectForm(); return; }
     if (!user) return;
     const { error } = await supabase.from('saas_projects').insert({
       ...data,
@@ -224,13 +205,13 @@ export function SaasIdeas() {
       status: data.status || 'ideia',
       priority: data.priority || 2,
     } as any);
-    if (!error) { loadAllData(); setProjectDrawer(null); }
+    if (!error) { loadAllData(); setProjectDrawer(null); clearProjectForm(); }
   };
 
   const handleUpdateProject = async (id: string, data: Partial<SaasProject>) => {
-    if ('_cancel' in data) { setProjectDrawer(null); return; }
+    if ('_cancel' in data) { setProjectDrawer(null); clearProjectForm(); return; }
     const { error } = await supabase.from('saas_projects').update(data).eq('id', id);
-    if (!error) { loadAllData(); setProjectDrawer(null); }
+    if (!error) { loadAllData(); setProjectDrawer(null); clearProjectForm(); }
   };
 
   const handleDeleteProject = async (id: string) => {
@@ -241,18 +222,18 @@ export function SaasIdeas() {
 
   // Task actions
   const handleCreateTask = async (data: Partial<SaasTask>) => {
-    if ('_cancel' in data) { setTaskModal(null); return; }
+    if ('_cancel' in data) { setTaskModal(null); clearTaskForm(); return; }
     if (!user) return;
     const { error } = await supabase.from('saas_tasks').insert({
       ...data,
       user_id: user.id,
       is_done: false,
     } as any);
-    if (!error) { loadAllData(); setTaskModal(null); }
+    if (!error) { loadAllData(); setTaskModal(null); clearTaskForm(); }
   };
 
   const handleUpdateTask = async (id: string, data: Partial<SaasTask>) => {
-    if ('_cancel' in data) { setTaskModal(null); return; }
+    if ('_cancel' in data) { setTaskModal(null); clearTaskForm(); return; }
     const { error } = await supabase.from('saas_tasks').update(data).eq('id', id);
     if (!error) loadAllData();
   };
@@ -292,12 +273,12 @@ export function SaasIdeas() {
       user_id: user.id,
       status: 'nova',
     } as any);
-    if (!error) { loadAllData(); setIdeaModal(null); }
+    if (!error) { loadAllData(); setIdeaModal(null); clearIdeaForm(); }
   };
 
   const handleUpdateIdea = async (id: string, data: Partial<SaasIdea>) => {
     const { error } = await supabase.from('saas_ideas').update(data).eq('id', id);
-    if (!error) { loadAllData(); setIdeaModal(null); }
+    if (!error) { loadAllData(); setIdeaModal(null); clearIdeaForm(); }
   };
 
   const handlePromoteIdea = async (idea: SaasIdea) => {
@@ -354,6 +335,125 @@ export function SaasIdeas() {
     );
   }
 
+  // Form handlers
+  const openProjectDrawer = (project?: SaasProject | null) => {
+    if (project && project.id) {
+      resetProjectForm();
+      Object.entries({
+        name: project.name || '',
+        description: project.description || '',
+        status: project.status || 'ideia',
+        repo_url: project.repo_url || '',
+        deploy_url: project.deploy_url || '',
+        mrr_target: project.mrr_target?.toString() || '',
+        priority: project.priority?.toString() || '2',
+      }).forEach(([key, value]) => {
+        updateProjectField(key as keyof ProjectFormData, value);
+      });
+      setProjectDrawer(project);
+    } else {
+      clearProjectForm();
+      setProjectDrawer({ id: '', name: '', description: '', status: 'ideia', repo_url: null, deploy_url: null, mrr_target: null, priority: 2, created_at: '', updated_at: '', user_id: '' });
+    }
+  };
+
+  const openTaskModal = (task?: SaasTask | null) => {
+    if (task && task.id) {
+      resetTaskForm();
+      Object.entries({
+        title: task.title || '',
+        project_id: task.project_id || '',
+        category: task.category || 'feature',
+        priority: task.priority || 'media',
+        due_date: task.due_date || '',
+        notes: task.notes || '',
+        is_done: task.is_done || false,
+      }).forEach(([key, value]) => {
+        updateTaskField(key as keyof TaskFormData, value as string);
+      });
+      setTaskModal(task);
+    } else {
+      clearTaskForm();
+      setTaskModal({ id: '', title: '', project_id: '', category: 'feature', priority: 'media', due_date: null, notes: '', is_done: false, created_at: '', user_id: '' });
+    }
+  };
+
+  const openIdeaModal = (idea?: SaasIdea | null) => {
+    if (idea && idea.id) {
+      resetIdeaForm();
+      Object.entries({
+        title: idea.title || '',
+        problem_statement: idea.problem_statement || '',
+        target_audience: idea.target_audience || '',
+        monetization_model: idea.monetization_model || '',
+        potential_score: idea.potential_score || 3,
+        effort_score: idea.effort_score || 3,
+      }).forEach(([key, value]) => {
+        updateIdeaField(key as keyof IdeaFormData, value as string | number);
+      });
+      setIdeaModal(idea);
+    } else {
+      clearIdeaForm();
+      setIdeaModal({ id: '', title: '', problem_statement: '', target_audience: '', monetization_model: '', potential_score: 3, effort_score: 3, status: 'nova', promoted_project_id: null, created_at: '', user_id: '' });
+    }
+  };
+
+  const handleProjectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      name: projectFormData.name,
+      description: projectFormData.description || null,
+      status: projectFormData.status as any,
+      repo_url: projectFormData.repo_url || null,
+      deploy_url: projectFormData.deploy_url || null,
+      mrr_target: projectFormData.mrr_target ? parseFloat(projectFormData.mrr_target) : null,
+      priority: parseInt(projectFormData.priority),
+    };
+
+    if (projectDrawer?.id) {
+      handleUpdateProject(projectDrawer.id, data);
+    } else {
+      handleCreateProject(data);
+    }
+  };
+
+  const handleTaskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      title: taskFormData.title,
+      project_id: taskFormData.project_id,
+      category: taskFormData.category as 'feature' | 'bug' | 'infra' | 'marketing',
+      priority: taskFormData.priority as 'alta' | 'media' | 'baixa',
+      due_date: taskFormData.due_date || null,
+      notes: taskFormData.notes || null,
+      is_done: taskFormData.is_done,
+    };
+
+    if (taskModal?.id) {
+      handleUpdateTask(taskModal.id, data);
+    } else {
+      handleCreateTask(data);
+    }
+  };
+
+  const handleIdeaSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      title: ideaFormData.title,
+      problem_statement: ideaFormData.problem_statement,
+      target_audience: ideaFormData.target_audience,
+      monetization_model: ideaFormData.monetization_model,
+      potential_score: ideaFormData.potential_score,
+      effort_score: ideaFormData.effort_score,
+    };
+
+    if (ideaModal?.id) {
+      handleUpdateIdea(ideaModal.id, data);
+    } else {
+      handleCreateIdea(data);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -407,7 +507,7 @@ export function SaasIdeas() {
           projects={projects}
           getProjectProgress={getProjectProgress}
           getProjectTasks={getProjectTasks}
-          onOpenDrawer={setProjectDrawer}
+          onOpenDrawer={openProjectDrawer}
           onOpenTaskTable={setProjectTaskTable}
         />
       )}
@@ -421,7 +521,7 @@ export function SaasIdeas() {
           onCreate={handleCreateTask}
           onUpdate={handleUpdateTask}
           onDelete={setConfirmDelete}
-          onOpenModal={setTaskModal}
+          onOpenModal={openTaskModal}
         />
       )}
 
@@ -430,38 +530,249 @@ export function SaasIdeas() {
           ideas={ideas}
           onPromote={handlePromoteIdea}
           onDelete={setConfirmDelete}
-          onOpenModal={setIdeaModal}
+          onOpenModal={openIdeaModal}
         />
       )}
 
       {/* Project Drawer */}
       <Drawer
         isOpen={!!projectDrawer}
-        onClose={() => setProjectDrawer(null)}
+        onClose={() => { setProjectDrawer(null); clearProjectForm(); }}
         title={projectDrawer ? (projectDrawer.id ? 'Editar Projeto' : 'Novo Projeto') : ''}
         size="lg"
       >
-        {projectDrawer && <ProjectForm project={projectDrawer} onSubmit={(data: Partial<SaasProject>) => projectDrawer.id ? handleUpdateProject(projectDrawer.id, data) : handleCreateProject(data)} />}
+        <form onSubmit={handleProjectSubmit} className="space-y-4">
+          <FormSection title="Informações Básicas">
+            <FormField
+              label="Nome do Projeto"
+              value={projectFormData.name}
+              onChange={(v: string) => updateProjectField('name', v)}
+              required
+            />
+            <FormField
+              label="Descrição"
+              type="textarea"
+              value={projectFormData.description}
+              onChange={(v: string) => updateProjectField('description', v)}
+              rows={3}
+            />
+          </FormSection>
+
+          <FormSection title="Configurações">
+            <FormField
+              label="Status"
+              type="select"
+              value={projectFormData.status}
+              onChange={(v: string) => updateProjectField('status', v as any)}
+              options={STATUS_OPTIONS}
+            />
+            <FormGrid cols={2}>
+              <FormField
+                label="MRR Alvo (BRL/mês)"
+                type="number"
+                step="0.01"
+                value={projectFormData.mrr_target}
+                onChange={(v: string) => updateProjectField('mrr_target', v)}
+                placeholder="0.00"
+              />
+              <FormField
+                label="Prioridade"
+                type="select"
+                value={projectFormData.priority}
+                onChange={(v: string) => updateProjectField('priority', v)}
+                options={[{ value: '1', label: 'Alta' }, { value: '2', label: 'Média' }, { value: '3', label: 'Baixa' }]}
+              />
+            </FormGrid>
+            <FormField
+              label="URL do Repositório"
+              type="url"
+              value={projectFormData.repo_url}
+              onChange={(v: string) => updateProjectField('repo_url', v)}
+              placeholder="https://github.com/..."
+            />
+            <FormField
+              label="URL de Deploy"
+              type="url"
+              value={projectFormData.deploy_url}
+              onChange={(v: string) => updateProjectField('deploy_url', v)}
+              placeholder="https://vercel.app/..."
+            />
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => { setProjectDrawer(null); clearProjectForm(); }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">
+              <Save className="w-3 h-3" />
+              {projectDrawer?.id ? 'Salvar' : 'Criar'}
+            </button>
+          </FormActions>
+        </form>
       </Drawer>
 
       {/* Task Modal */}
       <Modal
         isOpen={!!taskModal}
-        onClose={() => setTaskModal(null)}
+        onClose={() => { setTaskModal(null); clearTaskForm(); }}
         title={taskModal ? (taskModal.id ? 'Editar Tarefa' : 'Nova Tarefa') : ''}
         size="md"
       >
-        {taskModal && <TaskForm task={taskModal} projects={projects} onSubmit={(data: Partial<SaasTask>) => taskModal.id ? handleUpdateTask(taskModal.id, data) : handleCreateTask(data)} />}
+        <form onSubmit={handleTaskSubmit} className="space-y-4">
+          <FormSection title="Dados da Tarefa">
+            <FormField
+              label="Título"
+              value={taskFormData.title}
+              onChange={(v: string) => updateTaskField('title', v)}
+              required
+            />
+            <FormField
+              label="Projeto"
+              type="select"
+              value={taskFormData.project_id}
+              onChange={(v: string) => updateTaskField('project_id', v)}
+              options={projects.map(p => ({ value: p.id, label: p.name }))}
+              required
+            />
+            <FormGrid cols={2}>
+              <FormField
+                label="Categoria"
+                type="select"
+                value={taskFormData.category}
+                onChange={(v: string) => updateTaskField('category', v as any)}
+                options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))}
+              />
+              <FormField
+                label="Prioridade"
+                type="select"
+                value={taskFormData.priority}
+                onChange={(v: string) => updateTaskField('priority', v as any)}
+                options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))}
+              />
+            </FormGrid>
+            <DatePicker
+              label="Data de Vencimento"
+              value={taskFormData.due_date}
+              onChange={v => updateTaskField('due_date', v)}
+            />
+            <FormField
+              label="Observações"
+              type="textarea"
+              value={taskFormData.notes}
+              onChange={(v: string) => updateTaskField('notes', v)}
+              rows={3}
+            />
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input
+                type="checkbox"
+                checked={taskFormData.is_done}
+                onChange={e => updateTaskField('is_done', e.target.checked)}
+                className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
+              />
+              Concluída
+            </label>
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => { setTaskModal(null); clearTaskForm(); }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">
+              <Save className="w-3 h-3" />
+              {taskModal?.id ? 'Salvar' : 'Criar'}
+            </button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Idea Modal */}
       <Modal
         isOpen={!!ideaModal}
-        onClose={() => setIdeaModal(null)}
+        onClose={() => { setIdeaModal(null); clearIdeaForm(); }}
         title={ideaModal ? (ideaModal.id ? 'Editar Ideia' : 'Nova Ideia') : ''}
         size="lg"
       >
-        {ideaModal && <IdeaForm idea={ideaModal} onSubmit={(data: Partial<SaasIdea>) => ideaModal.id ? handleUpdateIdea(ideaModal.id, data) : handleCreateIdea(data)} />}
+        <form onSubmit={handleIdeaSubmit} className="space-y-4">
+          <FormSection title="Informações da Ideia">
+            <FormField
+              label="Título da Ideia"
+              value={ideaFormData.title}
+              onChange={(v: string) => updateIdeaField('title', v)}
+              required
+            />
+            <FormField
+              label="Declaração do Problema"
+              type="textarea"
+              value={ideaFormData.problem_statement}
+              onChange={(v: string) => updateIdeaField('problem_statement', v)}
+              rows={3}
+              required
+            />
+            <FormField
+              label="Público-Alvo"
+              type="textarea"
+              value={ideaFormData.target_audience}
+              onChange={(v: string) => updateIdeaField('target_audience', v)}
+              rows={2}
+              required
+            />
+            <FormField
+              label="Modelo de Monetização"
+              type="textarea"
+              value={ideaFormData.monetization_model}
+              onChange={(v: string) => updateIdeaField('monetization_model', v)}
+              rows={2}
+              required
+            />
+          </FormSection>
+
+          <FormSection title="Avaliação">
+            <FormGrid cols={2}>
+              <div className="space-y-1.5">
+                <label className="label">Potencial (1-5)</label>
+                <div className="flex gap-1">
+                  {[1,2,3,4,5].map(n => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => updateIdeaField('potential_score', n)}
+                      className={`w-10 h-10 rounded border-2 font-medium text-sm transition-colors ${
+                        ideaFormData.potential_score === n
+                          ? 'border-amber-400 bg-amber-500/10 text-amber-400'
+                          : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="label">Esforço (1-5)</label>
+                <div className="flex gap-1">
+                  {[1,2,3,4,5].map(n => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => updateIdeaField('effort_score', n)}
+                      className={`w-10 h-10 rounded border-2 font-medium text-sm transition-colors ${
+                        ideaFormData.effort_score === n
+                          ? 'border-rose-400 bg-rose-500/10 text-rose-400'
+                          : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </FormGrid>
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => { setIdeaModal(null); clearIdeaForm(); }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">
+              <Save className="w-3 h-3" />
+              {ideaModal?.id ? 'Salvar' : 'Criar'}
+            </button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Project Tasks Table Drawer */}
@@ -709,28 +1020,30 @@ function ProjectTasksTable({
         {/* Quick Create */}
         <form onSubmit={handleQuickSubmit} className="elevated p-4 space-y-3 flex-shrink-0">
           <div className="flex gap-2 flex-wrap">
-            <input
-              type="text"
+            <FormField
+              label="Título"
               value={quickForm.title}
-              onChange={e => setQuickForm({...quickForm, title: e.target.value})}
+              onChange={(v: string) => setQuickForm({...quickForm, title: v})}
               placeholder="Título da tarefa..."
-              className="input flex-1 min-w-[200px]"
+              className="flex-1 min-w-[200px]"
               required
             />
-            <select
+            <FormField
+              label="Categoria"
+              type="select"
               value={quickForm.category}
-              onChange={e => setQuickForm({...quickForm, category: e.target.value as any})}
-              className="input w-32"
-            >
-              {TASK_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select
+              onChange={(v: string) => setQuickForm({...quickForm, category: v as any})}
+              options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))}
+              className="w-32"
+            />
+            <FormField
+              label="Prioridade"
+              type="select"
               value={quickForm.priority}
-              onChange={e => setQuickForm({...quickForm, priority: e.target.value as any})}
-              className="input w-28"
-            >
-              {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+              onChange={(v: string) => setQuickForm({...quickForm, priority: v as any})}
+              options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))}
+              className="w-28"
+            />
             <DatePicker
               value={quickForm.due_date}
               onChange={v => setQuickForm({...quickForm, due_date: v})}
@@ -747,23 +1060,26 @@ function ProjectTasksTable({
         {/* Filters & Sort */}
         <div className="elevated p-4 flex-shrink-0">
           <div className="flex flex-wrap gap-3 items-end">
-            <Select<string>
+            <FormField
               label="Categoria"
-              options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
+              type="select"
               value={filter.category}
-              onValueChange={(v: string) => setFilter({ ...filter, category: v })}
+              onChange={(v: string) => setFilter({ ...filter, category: v })}
+              options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
             />
-            <Select<string>
+            <FormField
               label="Prioridade"
-              options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
+              type="select"
               value={filter.priority}
-              onValueChange={(v: string) => setFilter({ ...filter, priority: v })}
+              onChange={(v: string) => setFilter({ ...filter, priority: v })}
+              options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
             />
-            <Select<string>
+            <FormField
               label="Status"
-              options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
+              type="select"
               value={filter.isDone}
-              onValueChange={(v: string) => setFilter({ ...filter, isDone: v })}
+              onChange={(v: string) => setFilter({ ...filter, isDone: v })}
+              options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
             />
             {Object.values(filter).some(v => v) && (
               <button onClick={() => setFilter({ category: '', priority: '', isDone: '' })} className="btn-secondary text-xs">
@@ -894,35 +1210,37 @@ function TasksView({
       {/* Quick Capture Bar */}
       <form onSubmit={handleQuickCreate} className="elevated p-4 space-y-3">
         <div className="flex gap-2 flex-wrap">
-          <input
-            type="text"
+          <FormField
+            label="Título"
             value={quickTitle}
-            onChange={e => setQuickTitle(e.target.value)}
+            onChange={(v: string) => setQuickTitle(v)}
             placeholder="Título da tarefa..."
-            className="input flex-1 min-w-[200px]"
+            className="flex-1 min-w-[200px]"
           />
-          <select
+          <FormField
+            label="Projeto"
+            type="select"
             value={quickProject}
-            onChange={e => setQuickProject(e.target.value)}
-            className="input w-40"
-          >
-            <option value="">Projeto</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <select
+            onChange={(v: string) => setQuickProject(v)}
+            options={[{ value: '', label: 'Projeto' }, ...projects.map(p => ({ value: p.id, label: p.name }))]}
+            className="w-40"
+          />
+          <FormField
+            label="Categoria"
+            type="select"
             value={quickCategory}
-            onChange={e => setQuickCategory(e.target.value as any)}
-            className="input w-32"
-          >
-            {TASK_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select
+            onChange={(v: string) => setQuickCategory(v as any)}
+            options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))}
+            className="w-32"
+          />
+          <FormField
+            label="Prioridade"
+            type="select"
             value={quickPriority}
-            onChange={e => setQuickPriority(e.target.value as any)}
-            className="input w-28"
-          >
-            {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
+            onChange={(v: string) => setQuickPriority(v as any)}
+            options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))}
+            className="w-28"
+          />
           <button type="submit" className="btn-primary whitespace-nowrap">
             <Plus className="w-3 h-3" />
             Adicionar
@@ -933,29 +1251,33 @@ function TasksView({
       {/* Filters */}
       <div className="elevated p-4">
         <div className="flex flex-wrap gap-3">
-          <Select<string>
+          <FormField
             label="Projeto"
-            options={[{ value: '', label: 'Todos' }, ...projects.map(p => ({ value: p.id, label: p.name }))]}
+            type="select"
             value={filters.projectId}
-            onValueChange={(v: string) => setFilters({ ...filters, projectId: v })}
+            onChange={(v: string) => setFilters({ ...filters, projectId: v })}
+            options={[{ value: '', label: 'Todos' }, ...projects.map(p => ({ value: p.id, label: p.name }))]}
           />
-          <Select<SaasTask['category'] | ''>
+          <FormField
             label="Categoria"
-            options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
+            type="select"
             value={filters.category}
-            onValueChange={(v: SaasTask['category'] | '') => setFilters({ ...filters, category: v })}
+            onChange={(v: string) => setFilters({ ...filters, category: v })}
+            options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
           />
-          <Select<SaasTask['priority'] | ''>
+          <FormField
             label="Prioridade"
-            options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
+            type="select"
             value={filters.priority}
-            onValueChange={(v: SaasTask['priority'] | '') => setFilters({ ...filters, priority: v })}
+            onChange={(v: string) => setFilters({ ...filters, priority: v })}
+            options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
           />
-          <Select<string>
+          <FormField
             label="Status"
-            options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
+            type="select"
             value={filters.isDone}
-            onValueChange={(v: string) => setFilters({ ...filters, isDone: v })}
+            onChange={(v: string) => setFilters({ ...filters, isDone: v })}
+            options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
           />
           {Object.values(filters).some(v => v) && (
             <button onClick={() => setFilters({ projectId: '', category: '', priority: '', isDone: '' })} className="btn-secondary self-end">
@@ -1143,194 +1465,5 @@ function IdeasView({
         </div>
       </div>
     </div>
-  );
-}
-
-// Project Form
-function ProjectForm({ project, onSubmit }: { project: SaasProject; onSubmit: (data: Partial<SaasProject>) => void }) {
-  const [form, setForm] = useState({
-    name: project.name || '',
-    description: project.description || '',
-    status: project.status || 'ideia',
-    repo_url: project.repo_url || '',
-    deploy_url: project.deploy_url || '',
-    mrr_target: project.mrr_target?.toString() || '',
-    priority: project.priority?.toString() || '2',
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      name: form.name,
-      description: form.description || null,
-      status: form.status as any,
-      repo_url: form.repo_url || null,
-      deploy_url: form.deploy_url || null,
-      mrr_target: form.mrr_target ? parseFloat(form.mrr_target) : null,
-      priority: parseInt(form.priority),
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Nome do Projeto" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
-      <Textarea label="Descrição" value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={3} />
-      <Select<SaasProject['status']>
-        label="Status"
-        options={STATUS_OPTIONS}
-        value={form.status}
-        onValueChange={(v: SaasProject['status']) => setForm({...form, status: v})}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <Input label="MRR Alvo (BRL/mês)" type="number" step="0.01" value={form.mrr_target} onChange={e => setForm({...form, mrr_target: e.target.value})} />
-        <Select<string>
-          label="Prioridade"
-          options={[{value:'1',label:'Alta'},{value:'2',label:'Média'},{value:'3',label:'Baixa'}]}
-          value={form.priority}
-          onValueChange={(v: string) => setForm({...form, priority: v})}
-        />
-      </div>
-      <Input label="URL do Repositório" type="url" value={form.repo_url} onChange={e => setForm({...form, repo_url: e.target.value})} placeholder="https://github.com/..." />
-      <Input label="URL de Deploy" type="url" value={form.deploy_url} onChange={e => setForm({...form, deploy_url: e.target.value})} placeholder="https://vercel.app/..." />
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => onSubmit({ _cancel: true } as Partial<SaasProject> & { _cancel?: boolean })} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{project.id ? 'Salvar' : 'Criar'}</button>
-      </div>
-    </form>
-  );
-}
-
-// Task Form
-function TaskForm({ task, projects, onSubmit }: { task: SaasTask; projects: SaasProject[]; onSubmit: (data: Partial<SaasTask>) => void }) {
-  const [form, setForm] = useState({
-    title: task.title || '',
-    project_id: task.project_id || '',
-    category: task.category || 'feature',
-    priority: task.priority || 'media',
-    due_date: task.due_date || '',
-    notes: task.notes || '',
-    is_done: task.is_done || false,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      title: form.title,
-      project_id: form.project_id,
-      category: form.category as 'feature' | 'bug' | 'infra' | 'marketing',
-      priority: form.priority as 'alta' | 'media' | 'baixa',
-      due_date: form.due_date || null,
-      notes: form.notes || null,
-      is_done: form.is_done,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Título" value={form.title} onChange={e => setForm({...form, title: e.target.value})} required />
-      <Select
-        label="Projeto"
-        options={projects.map(p => ({ value: p.id, label: p.name }))}
-        value={form.project_id}
-        onValueChange={(v: string) => setForm({...form, project_id: v})}
-        required
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <Select label="Categoria" options={TASK_CATEGORIES.map(c => ({ value: c, label: c }))} value={form.category} onValueChange={(v: string) => setForm({...form, category: v as 'feature' | 'bug' | 'infra' | 'marketing'})} />
-        <Select label="Prioridade" options={TASK_PRIORITIES.map(p => ({ value: p, label: p }))} value={form.priority} onValueChange={(v: string) => setForm({...form, priority: v as 'alta' | 'media' | 'baixa'})} />
-      </div>
-      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} />
-      <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
-      <label className="flex items-center gap-2 text-sm text-zinc-300">
-        <input
-          type="checkbox"
-          checked={form.is_done}
-          onChange={e => setForm({...form, is_done: e.target.checked})}
-          className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
-        />
-        Concluída
-      </label>
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => onSubmit({ _cancel: true } as Partial<SaasTask> & { _cancel?: boolean })} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{task.id ? 'Salvar' : 'Criar'}</button>
-      </div>
-    </form>
-  );
-}
-
-// Idea Form
-function IdeaForm({ idea, onSubmit }: { idea: SaasIdea; onSubmit: (data: Partial<SaasIdea>) => void }) {
-  const [form, setForm] = useState({
-    title: idea.title || '',
-    problem_statement: idea.problem_statement || '',
-    target_audience: idea.target_audience || '',
-    monetization_model: idea.monetization_model || '',
-    potential_score: idea.potential_score || 3,
-    effort_score: idea.effort_score || 3,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      title: form.title,
-      problem_statement: form.problem_statement,
-      target_audience: form.target_audience,
-      monetization_model: form.monetization_model,
-      potential_score: form.potential_score,
-      effort_score: form.effort_score,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Título da Ideia" value={form.title} onChange={e => setForm({...form, title: e.target.value})} required />
-      <Textarea label="Declaração do Problema" value={form.problem_statement} onChange={e => setForm({...form, problem_statement: e.target.value})} rows={3} required />
-      <Textarea label="Público-Alvo" value={form.target_audience} onChange={e => setForm({...form, target_audience: e.target.value})} rows={2} required />
-      <Textarea label="Modelo de Monetização" value={form.monetization_model} onChange={e => setForm({...form, monetization_model: e.target.value})} rows={2} required />
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <label className="label">Potencial (1-5)</label>
-          <div className="flex gap-1">
-            {[1,2,3,4,5].map(n => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setForm({...form, potential_score: n})}
-                className={`w-10 h-10 rounded border-2 font-medium text-sm transition-colors ${
-                  form.potential_score === n
-                    ? 'border-amber-400 bg-amber-500/10 text-amber-400'
-                    : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <label className="label">Esforço (1-5)</label>
-          <div className="flex gap-1">
-            {[1,2,3,4,5].map(n => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setForm({...form, effort_score: n})}
-                className={`w-10 h-10 rounded border-2 font-medium text-sm transition-colors ${
-                  form.effort_score === n
-                    ? 'border-rose-400 bg-rose-500/10 text-rose-400'
-                    : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{idea.id ? 'Salvar' : 'Criar'}</button>
-      </div>
-    </form>
   );
 }

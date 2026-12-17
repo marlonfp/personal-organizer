@@ -3,11 +3,11 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { DrakkarDeal, DrakkarCommission, DrakkarDealContact } from '../types';
 import {
-  Plus, Trash2, Edit, X,
+  Plus, Trash2, Edit,
   Anchor, DollarSign, GripVertical,
   ArrowUpDown, CreditCard, CheckCircle2,
   FileText, Send, XCircle,
-  User, Mail, Phone, Link,
+  User, Mail, Phone, Link
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -27,6 +27,10 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { DatePicker } from '../components/DatePicker';
+import { Modal } from '../components/Modal';
+import { FormField } from '../components/FormField';
+import { FormSection, FormGrid, FormActions } from '../components/FormSection';
+import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
 
 const STAGES = [
   { value: 'lead', label: 'Lead', icon: Anchor },
@@ -37,6 +41,46 @@ const STAGES = [
 ] as const;
 
 const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
+
+interface DealFormData {
+  client_name: string;
+  country_region: string;
+  boat_model: string;
+  stage: string;
+  deal_value: string;
+  currency: string;
+  commission_rate: string;
+  expected_payment_days: string;
+  notes: string;
+  [key: string]: unknown;
+}
+
+interface ContactFormData {
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  role_title: string;
+  notes: string;
+  deal_id: string;
+  [key: string]: unknown;
+}
+
+interface CommissionFormData {
+  status: string;
+  expected_payment_date: string;
+  paid_at: string;
+  [key: string]: unknown;
+}
+
+interface LaunchToFinanceFormData {
+  originalAmount: number;
+  originalCurrency: string;
+  expected_payment_date: string;
+  amount_brl: string;
+  due_date: string;
+  category: string;
+  [key: string]: unknown;
+}
 
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
@@ -56,84 +100,6 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
     <span className={`${baseClasses} ${statusColors[key] || 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50'} ${className}`}>
       {children}
     </span>
-  );
-}
-
-function Modal({ isOpen, onClose, title, children, size = 'md' }: {
-  isOpen: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
-}) {
-  if (!isOpen) return null;
-
-  const sizes = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
-          <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="p-4 max-h-[70vh] overflow-y-auto">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Input({ label, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <input className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-function Textarea({ label, error, className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <textarea className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''} ${className || ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-interface SelectProps<T extends string = string> {
-  label: string;
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onValueChange: (value: T) => void;
-  error?: string;
-}
-
-function Select<T extends string = string>({ label, options, value, onValueChange, error, ...props }: SelectProps<T> & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'>) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <select
-        value={value}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onValueChange(e.target.value as T)}
-        className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`}
-        {...props}
-      >
-        {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-      </select>
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
   );
 }
 
@@ -160,7 +126,6 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
     opacity: isDragging ? 0.5 : 1,
   };
 
-  // We use the id from props since we're NOT using SortableContext for this component
   return (
     <div
       ref={setNodeRef}
@@ -239,6 +204,79 @@ export function DrakkarCRM() {
   const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
   const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
 
+  // Persistence hooks
+  const dealStorageKey = createFormStorageKey('drakkar', 'deal');
+  const {
+    formData: dealFormData,
+    updateField: updateDealField,
+    clear: clearDealForm,
+    reset: resetDealForm,
+  } = useFormPersistence<DealFormData>({
+    storageKey: dealStorageKey,
+    initialData: {
+      client_name: '',
+      country_region: '',
+      boat_model: '190',
+      stage: 'lead',
+      deal_value: '',
+      currency: 'BRL',
+      commission_rate: '5',
+      expected_payment_days: '30',
+      notes: '',
+    },
+  });
+
+  const contactStorageKey = createFormStorageKey('drakkar', 'contact');
+  const {
+    formData: contactFormData,
+    updateField: updateContactField,
+    clear: clearContactForm,
+    reset: resetContactForm,
+  } = useFormPersistence<ContactFormData>({
+    storageKey: contactStorageKey,
+    initialData: {
+      contact_name: '',
+      contact_email: '',
+      contact_phone: '',
+      role_title: '',
+      notes: '',
+      deal_id: '',
+    },
+  });
+
+  const commissionStorageKey = createFormStorageKey('drakkar', 'commission');
+  const {
+    formData: commissionFormData,
+    updateField: updateCommissionField,
+    clear: clearCommissionForm,
+    reset: resetCommissionForm,
+  } = useFormPersistence<CommissionFormData>({
+    storageKey: commissionStorageKey,
+    initialData: {
+      status: 'prevista',
+      expected_payment_date: '',
+      paid_at: '',
+    },
+  });
+
+  const launchToFinanceStorageKey = createFormStorageKey('drakkar', 'launchToFinance');
+  const {
+    formData: launchToFinanceFormData,
+    updateField: updateLaunchToFinanceField,
+    clear: clearLaunchToFinanceForm,
+    reset: resetLaunchToFinanceForm,
+  } = useFormPersistence<LaunchToFinanceFormData>({
+    storageKey: launchToFinanceStorageKey,
+    initialData: {
+      originalAmount: 0,
+      originalCurrency: 'BRL',
+      expected_payment_date: '',
+      amount_brl: '',
+      due_date: '',
+      category: 'Comissão Drakkar',
+    },
+  });
+
   // DRAG AND DROP SENSORS - Must be called at the top level
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -302,24 +340,55 @@ export function DrakkarCRM() {
   };
 
   // Deal actions
-  const handleCreateDeal = async (data: Partial<DrakkarDeal>) => {
-    if ('_cancel' in data) { setDealModal(null); return; }
-    if (!user) return;
-    const { error } = await supabase.from('drakkar_deals').insert({
-      ...data,
-      user_id: user.id,
-      stage: data.stage || 'lead',
-      commission_rate: data.commission_rate ?? 5,
-      expected_payment_days: data.expected_payment_days ?? 30,
-      currency: data.currency || 'BRL',
-    } as any);
-    if (!error) { loadData(); setDealModal(null); }
+  const openDealModal = (deal?: DrakkarDeal | null) => {
+    if (deal && deal.id) {
+      resetDealForm();
+      Object.entries({
+        client_name: deal.client_name || '',
+        country_region: deal.country_region || '',
+        boat_model: deal.boat_model || '190',
+        stage: deal.stage || 'lead',
+        deal_value: deal.deal_value?.toString() || '',
+        currency: deal.currency || 'BRL',
+        commission_rate: deal.commission_rate?.toString() || '5',
+        expected_payment_days: deal.expected_payment_days?.toString() || '30',
+        notes: deal.notes || '',
+      }).forEach(([key, value]) => {
+        updateDealField(key as keyof DealFormData, value);
+      });
+      setDealModal(deal);
+    } else {
+      clearDealForm();
+      setDealModal({ id: '', client_name: '', country_region: '', boat_model: '190', stage: 'lead', deal_value: null, currency: 'BRL', commission_rate: 5, expected_payment_days: 30, closed_at: null, notes: '', created_at: '', user_id: '' });
+    }
   };
 
-  const handleUpdateDeal = async (id: string, data: Partial<DrakkarDeal>) => {
-    if ('_cancel' in data) { setDealModal(null); return; }
-    const { error } = await supabase.from('drakkar_deals').update(data).eq('id', id);
-    if (!error) { loadData(); setDealModal(null); }
+  const handleDealSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+
+    const data = {
+      client_name: dealFormData.client_name,
+      country_region: dealFormData.country_region || null,
+      boat_model: dealFormData.boat_model,
+      stage: dealFormData.stage as any,
+      deal_value: dealFormData.deal_value ? parseFloat(dealFormData.deal_value) : null,
+      currency: dealFormData.currency as any,
+      commission_rate: dealFormData.commission_rate ? parseFloat(dealFormData.commission_rate) : null,
+      expected_payment_days: dealFormData.expected_payment_days ? parseInt(dealFormData.expected_payment_days) : null,
+      notes: dealFormData.notes || null,
+    };
+
+    if (dealModal?.id) {
+      const { error } = await supabase.from('drakkar_deals').update(data).eq('id', dealModal.id);
+      if (!error) { loadData(); setDealModal(null); clearDealForm(); }
+    } else {
+      const { error } = await supabase.from('drakkar_deals').insert({
+        ...data,
+        user_id: user.id,
+      } as any);
+      if (!error) { loadData(); setDealModal(null); clearDealForm(); }
+    }
   };
 
   const handleDeleteDeal = async (id: string) => {
@@ -330,9 +399,34 @@ export function DrakkarCRM() {
 
   // Commission actions
   const handleUpdateCommission = async (id: string, data: Partial<DrakkarCommission>) => {
-    if ('_cancel' in data) { setCommissionModal(null); return; }
     const { error } = await supabase.from('drakkar_commissions').update(data).eq('id', id);
     if (!error) { loadData(); setCommissionModal(null); }
+  };
+
+  const openCommissionModal = (commission: DrakkarCommission) => {
+    resetCommissionForm();
+    Object.entries({
+      status: commission.status,
+      expected_payment_date: commission.expected_payment_date,
+      paid_at: commission.paid_at || '',
+    }).forEach(([key, value]) => {
+      updateCommissionField(key as keyof CommissionFormData, value);
+    });
+    setCommissionModal(commission);
+  };
+
+  const handleCommissionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commissionModal) return;
+
+    const data = {
+      status: commissionFormData.status as any,
+      expected_payment_date: commissionFormData.expected_payment_date,
+      paid_at: commissionFormData.paid_at || null,
+    };
+
+    await handleUpdateCommission(commissionModal.id, data);
+    clearCommissionForm();
   };
 
   // Launch commission to financial
@@ -356,15 +450,78 @@ export function DrakkarCRM() {
     }
   };
 
+  const openLaunchToFinanceModal = (commission: DrakkarCommission) => {
+    resetLaunchToFinanceForm();
+    Object.entries({
+      originalAmount: commission.commission_amount,
+      originalCurrency: commission.currency,
+      expected_payment_date: commission.expected_payment_date,
+      amount_brl: commission.commission_amount.toString(),
+      due_date: commission.expected_payment_date,
+      category: 'Comissão Drakkar',
+    }).forEach(([key, value]) => {
+      updateLaunchToFinanceField(key as keyof LaunchToFinanceFormData, value as string);
+    });
+    setLaunchToFinance(commission);
+  };
+
+  const handleLaunchToFinanceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!launchToFinance) return;
+
+    await handleLaunchToFinance(
+      launchToFinance,
+      parseFloat(launchToFinanceFormData.amount_brl),
+      launchToFinanceFormData.category
+    );
+    clearLaunchToFinanceForm();
+  };
+
   // Contact actions
-  const handleCreateContact = async (data: Partial<DrakkarDealContact>) => {
-    if ('_cancel' in data) { if (contactForm) setContactForm(null); return; }
+  const openContactModal = (contact?: DrakkarDealContact | null, dealId?: string) => {
+    if (contact && contact.id) {
+      resetContactForm();
+      Object.entries({
+        contact_name: contact.contact_name || '',
+        contact_email: contact.contact_email || '',
+        contact_phone: contact.contact_phone || '',
+        role_title: contact.role_title || '',
+        notes: contact.notes || '',
+        deal_id: contact.deal_id || '',
+      }).forEach(([key, value]) => {
+        updateContactField(key as keyof ContactFormData, value);
+      });
+      setContactForm({ contact, dealId: contact.deal_id });
+    } else {
+      clearContactForm();
+      if (dealId) updateContactField('deal_id', dealId);
+      setContactForm({ contact: { id: '', contact_name: '', contact_email: '', contact_phone: '', role_title: '', notes: '', deal_id: dealId || '', user_id: '', created_at: '' }, dealId: dealId || '' });
+    }
+  };
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!user) return;
-    const { error } = await supabase.from('drakkar_deal_contacts').insert({
-      ...data,
-      user_id: user.id,
-    } as any);
-    if (!error) { loadData(); if (contactForm) setContactForm(null); }
+
+    const data = {
+      contact_name: contactFormData.contact_name,
+      contact_email: contactFormData.contact_email || null,
+      contact_phone: contactFormData.contact_phone || null,
+      role_title: contactFormData.role_title || null,
+      notes: contactFormData.notes || null,
+      deal_id: contactFormData.deal_id,
+    };
+
+    if (contactForm?.contact?.id) {
+      const { error } = await supabase.from('drakkar_deal_contacts').update(data).eq('id', contactForm.contact.id);
+      if (!error) { loadData(); setContactForm(null); clearContactForm(); }
+    } else {
+      const { error } = await supabase.from('drakkar_deal_contacts').insert({
+        ...data,
+        user_id: user.id,
+      } as any);
+      if (!error) { loadData(); setContactForm(null); clearContactForm(); }
+    }
   };
 
 
@@ -410,7 +567,7 @@ export function DrakkarCRM() {
           <p className="text-xs text-zinc-500 mt-0.5">Funil de vendas e comissões</p>
         </div>
         <button
-          onClick={() => setDealModal({ id: '', client_name: '', country_region: '', boat_model: '190', stage: 'lead', deal_value: null, currency: 'BRL', commission_rate: 5, expected_payment_days: 30, closed_at: null, notes: '', created_at: '', user_id: '' })}
+          onClick={() => openDealModal()}
           className="btn-primary gap-2"
         >
           <Plus className="w-4 h-4" />
@@ -450,7 +607,7 @@ export function DrakkarCRM() {
                   <SortableDealCard
                     key={deal.id}
                     deal={deal}
-                    onEdit={setDealModal}
+                    onEdit={openDealModal}
                     onDelete={d => setConfirmDelete({ type: 'deal', id: d.id, name: d.client_name })}
                   />
                 ))}
@@ -468,7 +625,7 @@ export function DrakkarCRM() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-zinc-100">Contatos do Negócio</h2>
           <button
-            onClick={() => setContactForm({ contact: null, dealId: '' })}
+            onClick={() => openContactModal()}
             className="btn-secondary text-sm gap-1 hover:text-zinc-300"
           >
             <User className="w-3 h-3" />
@@ -559,20 +716,25 @@ export function DrakkarCRM() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3 mb-4 p-3 zinc-900/30 rounded-md">
-          <Select
+          <FormField
             label="Moeda"
-            options={[{ value: '', label: 'Todas' }, ...CURRENCIES.map(c => ({ value: c, label: c }))]}
+            type="select"
             value={commissionFilters.currency}
-            onValueChange={(v: string) => setCommissionFilters({ ...commissionFilters, currency: v })}
+            onChange={(v: string) => setCommissionFilters({ ...commissionFilters, currency: v })}
+            options={[{ value: '', label: 'Todas' }, ...CURRENCIES.map(c => ({ value: c, label: c }))]}
           />
-          <Select
+          <FormField
             label="Status"
-            options={[{ value: '', label: 'Todos' }, { value: 'prevista', label: 'Prevista' }, { value: 'faturada', label: 'Faturada' }, { value: 'paga', label: 'Paga' }]}
+            type="select"
             value={commissionFilters.status}
-            onValueChange={(v: string) => setCommissionFilters({ ...commissionFilters, status: v })}
+            onChange={(v: string) => setCommissionFilters({ ...commissionFilters, status: v })}
+            options={[{ value: '', label: 'Todos' }, { value: 'prevista', label: 'Prevista' }, { value: 'faturada', label: 'Faturada' }, { value: 'paga', label: 'Paga' }]}
           />
-          <Select
+          <FormField
             label="Mês"
+            type="select"
+            value={commissionFilters.month}
+            onChange={(v: string) => setCommissionFilters({ ...commissionFilters, month: v })}
             options={[
               { value: '', label: 'Todos' },
               ...Array.from(new Set(commissions.map(c => c.expected_payment_date.slice(0, 7))))
@@ -580,8 +742,6 @@ export function DrakkarCRM() {
                 .reverse()
                 .map(m => ({ value: m, label: format(parseISO(m + '-01'), 'MMM/yyyy', { locale: ptBR }) }))
             ]}
-            value={commissionFilters.month}
-            onValueChange={(v: string) => setCommissionFilters({ ...commissionFilters, month: v })}
           />
         </div>
 
@@ -640,7 +800,7 @@ export function DrakkarCRM() {
                     <td className="table-cell">
                       <div className="flex items-center gap-1">
                         <button
-                          onClick={() => setCommissionModal(commission)}
+                          onClick={() => openCommissionModal(commission)}
                           className="p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800"
                           aria-label="Editar"
                         >
@@ -648,7 +808,7 @@ export function DrakkarCRM() {
                         </button>
                         {commission.status !== 'paga' && (
                           <button
-                            onClick={() => setLaunchToFinance(commission)}
+                            onClick={() => openLaunchToFinanceModal(commission)}
                             className="p-1 text-zinc-500 hover:text-emerald-400 rounded hover:bg-zinc-800"
                             aria-label="Lançar no Financeiro"
                           >
@@ -668,47 +828,272 @@ export function DrakkarCRM() {
       {/* Deal Modal */}
       <Modal
         isOpen={!!dealModal}
-        onClose={() => setDealModal(null)}
+        onClose={() => {
+          setDealModal(null);
+          clearDealForm();
+        }}
         title={dealModal ? (dealModal.id ? 'Editar Negócio' : 'Novo Negócio') : ''}
         size="lg"
       >
-        {dealModal && <DealForm deal={dealModal} onSubmit={(data: Partial<DrakkarDeal>) => dealModal.id ? handleUpdateDeal(dealModal.id, data) : handleCreateDeal(data)} />}
+        <form onSubmit={handleDealSubmit} className="space-y-4">
+          <FormSection title="Informações do Cliente">
+            <FormField
+              label="Nome do Cliente"
+              value={dealFormData.client_name}
+              onChange={(v: string) => updateDealField('client_name', v)}
+              required
+            />
+            <FormField
+              label="País/Região"
+              value={dealFormData.country_region}
+              onChange={(v: string) => updateDealField('country_region', v)}
+              placeholder="Ex: Brasil, EUA, Europa"
+            />
+          </FormSection>
+
+          <FormSection title="Detalhes do Negócio">
+            <FormGrid cols={2}>
+              <FormField
+                label="Modelo do Barco"
+                type="select"
+                value={dealFormData.boat_model}
+                onChange={(v: string) => updateDealField('boat_model', v)}
+                options={['190', '255 CC', '300 CC'].map(m => ({ value: m, label: m }))}
+              />
+              <FormField
+                label="Estágio"
+                type="select"
+                value={dealFormData.stage}
+                onChange={(v: string) => updateDealField('stage', v as any)}
+                options={STAGES.map(s => ({ value: s.value, label: s.label }))}
+                required
+              />
+            </FormGrid>
+            <FormGrid cols={3}>
+              <FormField
+                label="Valor do Negócio (BRL)"
+                type="number"
+                step="0.01"
+                value={dealFormData.deal_value}
+                onChange={(v: string) => updateDealField('deal_value', v)}
+                placeholder="0.00"
+                required
+              />
+              <FormField
+                label="Moeda"
+                type="select"
+                value={dealFormData.currency}
+                onChange={(v: string) => updateDealField('currency', v as any)}
+                options={CURRENCIES.map(c => ({ value: c, label: c }))}
+                required
+              />
+              <FormField
+                label="% Comissão"
+                type="number"
+                step="0.01"
+                value={dealFormData.commission_rate}
+                onChange={(v: string) => updateDealField('commission_rate', v)}
+                required
+              />
+            </FormGrid>
+            <FormField
+              label="Prazo Estimado de Recebimento (dias)"
+              type="number"
+              value={dealFormData.expected_payment_days}
+              onChange={(v: string) => updateDealField('expected_payment_days', v)}
+              required
+            />
+            <FormField
+              label="Observações"
+              type="textarea"
+              value={dealFormData.notes}
+              onChange={(v: string) => updateDealField('notes', v)}
+              rows={3}
+            />
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => {
+              setDealModal(null);
+              clearDealForm();
+            }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">{dealModal?.id ? 'Salvar' : 'Criar'}</button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Commission Modal */}
       <Modal
         isOpen={!!commissionModal}
-        onClose={() => setCommissionModal(null)}
+        onClose={() => {
+          setCommissionModal(null);
+          clearCommissionForm();
+        }}
         title="Editar Comissão"
         size="md"
       >
-        {commissionModal && <CommissionForm commission={commissionModal} onSubmit={handleUpdateCommission} onCancel={() => setCommissionModal(null)} />}
+        <form onSubmit={handleCommissionSubmit} className="space-y-4">
+          <FormSection title="Dados da Comissão">
+            <FormField
+              label="Status"
+              type="select"
+              value={commissionFormData.status}
+              onChange={(v: string) => updateCommissionField('status', v as any)}
+              options={[
+                { value: 'prevista', label: 'Prevista' },
+                { value: 'faturada', label: 'Faturada' },
+                { value: 'paga', label: 'Paga' },
+              ]}
+              required
+            />
+            <DatePicker
+              label="Data Prevista de Pagamento"
+              value={commissionFormData.expected_payment_date}
+              onChange={v => updateCommissionField('expected_payment_date', v)}
+              required
+            />
+            {commissionFormData.status === 'paga' && (
+              <DatePicker
+                label="Data Real do Pagamento"
+                value={commissionFormData.paid_at}
+                onChange={v => updateCommissionField('paid_at', v)}
+              />
+            )}
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => {
+              setCommissionModal(null);
+              clearCommissionForm();
+            }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">Salvar</button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Launch to Finance Modal */}
       <Modal
         isOpen={!!launchToFinance}
-        onClose={() => setLaunchToFinance(null)}
+        onClose={() => {
+          setLaunchToFinance(null);
+          clearLaunchToFinanceForm();
+        }}
         title="Lançar Comissão no Financeiro Pessoal"
         size="md"
       >
-        {launchToFinance && <LaunchToFinanceForm commission={launchToFinance} onSubmit={handleLaunchToFinance} onCancel={() => setLaunchToFinance(null)} />}
+        <form onSubmit={handleLaunchToFinanceSubmit} className="space-y-4">
+          <FormSection title="Detalhes da Comissão">
+            <div className="p-3 zinc-900/80 rounded-md">
+              <p className="text-xs text-zinc-500">Comissão Original</p>
+              <p className="font-medium text-emerald-400 tabular-nums">
+                {launchToFinanceFormData.originalAmount.toLocaleString('pt-BR', { style: 'currency', currency: launchToFinanceFormData.originalCurrency, minimumFractionDigits: 2 })}
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                Data prevista: {format(parseISO(launchToFinanceFormData.expected_payment_date), 'dd/MM/yyyy', { locale: ptBR })}
+              </p>
+            </div>
+          </FormSection>
+
+          <FormSection title="Lançar no Financeiro">
+            <FormField
+              label="Valor em BRL"
+              type="number"
+              step="0.01"
+              value={launchToFinanceFormData.amount_brl}
+              onChange={(v: string) => updateLaunchToFinanceField('amount_brl', v)}
+              required
+            />
+            <DatePicker
+              label="Data de Vencimento"
+              value={launchToFinanceFormData.due_date}
+              onChange={v => updateLaunchToFinanceField('due_date', v)}
+              required
+            />
+            <FormField
+              label="Categoria"
+              value={launchToFinanceFormData.category}
+              onChange={(v: string) => updateLaunchToFinanceField('category', v)}
+              required
+            />
+            <p className="text-xs text-zinc-500">
+              Isso criará uma entrada no Financeiro Pessoal vinculada a esta comissão, impedindo lançamentos duplicados.
+            </p>
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => {
+              setLaunchToFinance(null);
+              clearLaunchToFinanceForm();
+            }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">
+              <ArrowUpDown className="w-3 h-3" />
+              Lançar no Financeiro
+            </button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Contact Modal */}
       <Modal
         isOpen={!!contactForm?.contact}
-        onClose={() => setContactForm(null)}
+        onClose={() => {
+          setContactForm(null);
+          clearContactForm();
+        }}
         title={contactForm?.contact ? (contactForm.contact.id ? 'Editar Contato' : 'Novo Contato') : ''}
         size="md"
       >
-        {contactForm && <ContactForm contact={contactForm.contact} onSubmit={handleCreateContact} />}
+        <form onSubmit={handleContactSubmit} className="space-y-4">
+          <FormSection title="Dados do Contato">
+            <FormField
+              label="Nome do Contato"
+              value={contactFormData.contact_name}
+              onChange={(v: string) => updateContactField('contact_name', v)}
+              required
+            />
+            <FormField
+              label="Email"
+              value={contactFormData.contact_email}
+              onChange={(v: string) => updateContactField('contact_email', v)}
+              placeholder="Ex: joao@exemplo.com"
+            />
+            <FormField
+              label="Telefone"
+              value={contactFormData.contact_phone}
+              onChange={(v: string) => updateContactField('contact_phone', v)}
+              placeholder="Ex: +55 11 99999-9999"
+            />
+            <FormField
+              label="Cargo/Função"
+              value={contactFormData.role_title}
+              onChange={(v: string) => updateContactField('role_title', v)}
+              placeholder="Ex: Gerente Comercial"
+            />
+            <FormField
+              label="Observações"
+              type="textarea"
+              value={contactFormData.notes}
+              onChange={(v: string) => updateContactField('notes', v)}
+              rows={3}
+            />
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => {
+              setContactForm(null);
+              clearContactForm();
+            }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">{contactForm?.contact?.id ? 'Atualizar' : 'Salvar'}</button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Confirm Delete Modal */}
       <Modal
         isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
+        onClose={() => {
+          setConfirmDelete(null);
+        }}
         title="Confirmar Exclusão"
         size="sm"
       >
@@ -729,197 +1114,5 @@ export function DrakkarCRM() {
         )}
       </Modal>
     </div>
-  );
-}
-
-// Deal Form
-function DealForm({ deal, onSubmit }: { deal: DrakkarDeal; onSubmit: (data: Partial<DrakkarDeal>) => void }) {
-  const [form, setForm] = useState({
-    client_name: deal.client_name || '',
-    country_region: deal.country_region || '',
-    boat_model: deal.boat_model || '190',
-    stage: deal.stage || 'lead',
-    deal_value: deal.deal_value?.toString() || '',
-    currency: deal.currency || 'BRL',
-    commission_rate: deal.commission_rate?.toString() || '5',
-    expected_payment_days: deal.expected_payment_days?.toString() || '30',
-    notes: deal.notes || '',
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      client_name: form.client_name,
-      country_region: form.country_region || null,
-      boat_model: form.boat_model,
-      stage: form.stage as any,
-      deal_value: form.deal_value ? parseFloat(form.deal_value) : null,
-      currency: form.currency as any,
-      commission_rate: form.commission_rate ? parseFloat(form.commission_rate) : null,
-      expected_payment_days: form.expected_payment_days ? parseInt(form.expected_payment_days) : null,
-      notes: form.notes || null,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Nome do Cliente" value={form.client_name} onChange={e => setForm({...form, client_name: e.target.value})} required />
-      <Input label="País/Região" value={form.country_region} onChange={e => setForm({...form, country_region: e.target.value})} placeholder="Ex: Brasil, EUA, Europa" />
-
-      <div className="grid grid-cols-2 gap-4">
-        <Select<string>
-          label="Modelo do Barco"
-          options={['190', '255 CC', '300 CC'].map(m => ({ value: m, label: m }))}
-          value={form.boat_model}
-          onValueChange={(v: string) => setForm({...form, boat_model: v})}
-        />
-        <Select<DrakkarDeal['stage']>
-          label="Estágio"
-          options={STAGES.map(s => ({ value: s.value, label: s.label }))}
-          value={form.stage}
-          onValueChange={(v: DrakkarDeal['stage']) => setForm({...form, stage: v})}
-        />
-      </div>
-
-      <div className="grid grid-cols-3 gap-4">
-        <Input label="Valor do Negócio" type="number" step="0.01" value={form.deal_value} onChange={e => setForm({...form, deal_value: e.target.value})} placeholder="0.00" />
-        <Select<DrakkarDeal['currency']>
-          label="Moeda"
-          options={CURRENCIES.map(c => ({ value: c, label: c }))}
-          value={form.currency}
-          onValueChange={(v: DrakkarDeal['currency']) => setForm({...form, currency: v})}
-        />
-        <Input label="% Comissão" type="number" step="0.01" value={form.commission_rate} onChange={e => setForm({...form, commission_rate: e.target.value})} />
-      </div>
-
-      <Input label="Prazo Estimado de Recebimento (dias)" type="number" value={form.expected_payment_days} onChange={e => setForm({...form, expected_payment_days: e.target.value})} />
-      <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
-
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{deal.id ? 'Salvar' : 'Criar'}</button>
-      </div>
-    </form>
-  );
-}
-
-// Commission Form
-function CommissionForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (id: string, data: Partial<DrakkarCommission>) => void; onCancel: () => void }) {
-  const [form, setForm] = useState({
-    status: commission.status,
-    expected_payment_date: commission.expected_payment_date,
-    paid_at: commission.paid_at || '',
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(commission.id, {
-      status: form.status as any,
-      expected_payment_date: form.expected_payment_date,
-      paid_at: form.paid_at || null,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Select<DrakkarCommission['status']>
-        label="Status"
-        options={[
-          { value: 'prevista', label: 'Prevista' },
-          { value: 'faturada', label: 'Faturada' },
-          { value: 'paga', label: 'Paga' },
-        ]}
-        value={form.status}
-        onValueChange={(v: DrakkarCommission['status']) => setForm({...form, status: v})}
-      />
-      <DatePicker label="Data Prevista de Pagamento" value={form.expected_payment_date} onChange={v => setForm({...form, expected_payment_date: v})} required />
-      {form.status === 'paga' && (
-        <DatePicker label="Data Real do Pagamento" value={form.paid_at} onChange={v => setForm({...form, paid_at: v})} />
-      )}
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">Salvar</button>
-      </div>
-    </form>
-  );
-}
-
-// Launch to Finance Form
-function LaunchToFinanceForm({ commission, onSubmit, onCancel }: { commission: DrakkarCommission; onSubmit: (commission: DrakkarCommission, amountBRL: number, category: string) => void; onCancel: () => void }) {
-  const [form, setForm] = useState({
-    amount_brl: commission.commission_amount.toString(),
-    due_date: commission.expected_payment_date,
-    category: 'Comissão Drakkar',
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(commission, parseFloat(form.amount_brl), form.category);
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-3 zinc-900/80 rounded-md">
-        <p className="text-xs text-zinc-500">Comissão Original</p>
-        <p className="font-medium text-emerald-400 tabular-nums">
-          {commission.commission_amount.toLocaleString('pt-BR', { style: 'currency', currency: commission.currency, minimumFractionDigits: 2 })}
-        </p>
-        <p className="text-xs text-zinc-500 mt-1">Data prevista: {format(parseISO(commission.expected_payment_date), 'dd/MM/yyyy', { locale: ptBR })}</p>
-      </div>
-
-      <Input label="Valor em BRL" type="number" step="0.01" value={form.amount_brl} onChange={e => setForm({...form, amount_brl: e.target.value})} required />
-      <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
-      <Input label="Categoria" value={form.category} onChange={e => setForm({...form, category: e.target.value})} />
-
-      <p className="text-xs text-zinc-500">
-        Isso criará uma entrada no Financeiro Pessoal vinculada a esta comissão, impedindo lançamentos duplicados.
-      </p>
-
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">
-          <ArrowUpDown className="w-3 h-3" />
-          Lançar no Financeiro
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// Contact Form
-function ContactForm({ contact, onSubmit }: { contact: DrakkarDealContact | null; onSubmit: (data: Partial<DrakkarDealContact>) => void }) {
-  const [form, setForm] = useState({
-    contact_name: contact?.contact_name || '',
-    contact_email: contact?.contact_email || '',
-    contact_phone: contact?.contact_phone || '',
-    role_title: contact?.role_title || '',
-    notes: contact?.notes || '',
-    deal_id: contact?.deal_id || '',
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      contact_name: form.contact_name,
-      contact_email: form.contact_email || null,
-      contact_phone: form.contact_phone || null,
-      role_title: form.role_title || null,
-      notes: form.notes || null,
-      deal_id: form.deal_id,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Nome do Contato" value={form.contact_name} onChange={e => setForm({...form, contact_name: e.target.value})} required />
-      <Input label="Email" value={form.contact_email} onChange={e => setForm({...form, contact_email: e.target.value})} placeholder="Ex: joao@exemplo.com" />
-      <Input label="Telefone" value={form.contact_phone} onChange={e => setForm({...form, contact_phone: e.target.value})} placeholder="Ex: +55 11 99999-9999" />
-      <Input label="Cargo/Função" value={form.role_title} onChange={e => setForm({...form, role_title: e.target.value})} placeholder="Ex: Gerente Comercial" />
-      <Textarea label="Observações" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} rows={3} />
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => onSubmit({ _cancel: true } as any)} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{contact?.id ? 'Atualizar' : 'Salvar'}</button>
-      </div>
-    </form>
   );
 }
