@@ -151,6 +151,7 @@ export function Financeiro() {
   const [viewProjected, setViewProjected] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [transactionModal, setTransactionModal] = useState<FinancialTransaction | null>(null);
+  const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [settingsModal, setSettingsModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string; groupId?: string } | null>(null);
   const [recurrenceGroupDelete, setRecurrenceGroupDelete] = useState<string | null>(null);
@@ -327,6 +328,13 @@ export function Financeiro() {
       clearTransactionForm();
     }
     setTransactionModal(transaction || null);
+    setIsTransactionModalOpen(true);
+  };
+
+  const closeTransactionModal = () => {
+    setTransactionModal(null);
+    setIsTransactionModalOpen(false);
+    clearTransactionForm();
   };
 
   const handleTransactionSubmit = (e: React.FormEvent) => {
@@ -349,7 +357,7 @@ export function Financeiro() {
         handleCreateTransaction(data);
       }
     }
-    setTransactionModal(null);
+    closeTransactionModal();
   };
 
   const handleSettingsSubmit = (e: React.FormEvent) => {
@@ -647,8 +655,8 @@ export function Financeiro() {
 
       {/* Transaction Modal */}
       <Modal
-        isOpen={!!transactionModal || transactionModal === null && !!transactionFormData.description}
-        onClose={() => { setTransactionModal(null); clearTransactionForm(); }}
+        isOpen={isTransactionModalOpen}
+        onClose={closeTransactionModal}
         title={transactionModal?.id ? 'Editar Lançamento' : 'Novo Lançamento'}
         size="lg"
       >

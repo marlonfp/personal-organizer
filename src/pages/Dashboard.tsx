@@ -32,15 +32,15 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   iconColor?: string;
 }) {
   return (
-    <div className="elevated group hover:border-zinc-700/50 transition-colors">
+    <div className="elevated group hover:border-zinc-700/50 transition-colors min-w-0">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           <p className="kpi-label">{label}</p>
-          <p className={`kpi-value mt-1 ${color}`}>{value}</p>
+          <p className={`kpi-value mt-1 ${color} truncate`}>{value}</p>
           {(trend || trendLabel) && (
             <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
-              {trend && <span className="font-medium">{trend}</span>}
-              {trendLabel && <span>{trendLabel}</span>}
+              {trend && <span className="font-medium truncate">{trend}</span>}
+              {trendLabel && <span className="truncate">{trendLabel}</span>}
             </p>
           )}
         </div>
@@ -78,15 +78,15 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
   return (
     <a
       href={href || '#'}
-      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-900/60 rounded-md transition-colors group border border-zinc-800/30"
+      className="flex items-center gap-3 px-3 py-2.5 hover:bg-zinc-900/60 rounded-md transition-colors group border border-zinc-800/30 min-w-0"
     >
       <div className="flex-shrink-0 w-9 h-9 bg-zinc-800/30 rounded-md group-hover:bg-zinc-700/30 transition-colors flex items-center justify-center">
         <Icon className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-zinc-100 truncate">{label}</p>
-        <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1">
-          <span>{format(parseISO(date), 'dd/MM', { locale: ptBR })}</span>
+        <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1 flex-wrap">
+          <span className="whitespace-nowrap">{format(parseISO(date), 'dd/MM', { locale: ptBR })}</span>
           {projectName && <span className="text-zinc-600">·</span>}
           {projectName && <span className="truncate max-w-[120px]">{projectName}</span>}
           {priority && (
@@ -102,7 +102,7 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
         </div>
       </div>
       {amount !== undefined && (
-        <span className={`tabular-nums text-sm font-medium ${type === 'financeiro' && amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+        <span className={`tabular-nums text-sm font-medium flex-shrink-0 ${type === 'financeiro' && amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
           {amount > 0 ? '+' : ''}{amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}
         </span>
       )}
@@ -306,14 +306,14 @@ export function Dashboard() {
       {/* Upcoming Sections */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Próximos Vencimentos Financeiros */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-zinc-100">Próximos Vencimentos</h2>
-            <a href="/financeiro" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+        <div className="card min-w-0">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h2 className="text-sm font-semibold text-zinc-100 truncate">Próximos Vencimentos</h2>
+            <a href="/financeiro" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 whitespace-nowrap">
               Ver todos <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="divide-y divide-zinc-800/60 space-y-0">
+          <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
             {upcoming.financeiro.length > 0 ? (
               upcoming.financeiro.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="financeiro" href="/financeiro" />
@@ -325,14 +325,14 @@ export function Dashboard() {
         </div>
 
         {/* Próximas Comissões Drakkar */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-zinc-100">Próximas Comissões</h2>
-            <a href="/drakkar" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+        <div className="card min-w-0">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h2 className="text-sm font-semibold text-zinc-100 truncate">Próximas Comissões</h2>
+            <a href="/drakkar" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 whitespace-nowrap">
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="divide-y divide-zinc-800/60 space-y-0">
+          <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
             {upcoming.drakkar.length > 0 ? (
               upcoming.drakkar.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="drakkar" href="/drakkar" />
@@ -344,14 +344,14 @@ export function Dashboard() {
         </div>
 
         {/* Próximas Tarefas SaaS */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-zinc-100">Próximas Tarefas SaaS</h2>
-            <a href="/saas" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1">
+        <div className="card min-w-0">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h2 className="text-sm font-semibold text-zinc-100 truncate">Próximas Tarefas SaaS</h2>
+            <a href="/saas" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 whitespace-nowrap">
               Ver todas <ChevronRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="divide-y divide-zinc-800/60 space-y-0">
+          <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
             {upcoming.saas.length > 0 ? (
               upcoming.saas.map((item, i) => (
                 <UpcomingItem key={i} {...item} type="saas" href="/saas" />
