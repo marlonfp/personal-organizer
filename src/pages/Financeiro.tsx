@@ -623,19 +623,12 @@ export function Financeiro() {
                 onChange={(v: string) => updateSettingsField('initial_balance', v)}
                 required
               />
-              <FormField
+              <DatePicker
                 label="Data de Referência"
-                type="text"
                 value={settingsFormData.initial_balance_date}
-                onChange={(v: string) => updateSettingsField('initial_balance_date', v)}
+                onChange={v => updateSettingsField('initial_balance_date', v)}
                 required
-              >
-                <DatePicker
-                  value={settingsFormData.initial_balance_date}
-                  onChange={v => updateSettingsField('initial_balance_date', v)}
-                  required
-                />
-              </FormField>
+              />
             </FormGrid>
             <p className="text-xs text-zinc-500">
               O saldo inicial será o ponto de partida para o cálculo do carryover mensal.
@@ -702,19 +695,12 @@ export function Financeiro() {
                 required
                 placeholder="0.00"
               />
-              <FormField
+              <DatePicker
                 label="Data de Vencimento"
-                type="text"
                 value={transactionFormData.due_date}
-                onChange={(v: string) => updateTransactionField('due_date', v)}
+                onChange={v => updateTransactionField('due_date', v)}
                 required
-              >
-                <DatePicker
-                  value={transactionFormData.due_date}
-                  onChange={v => updateTransactionField('due_date', v)}
-                  required
-                />
-              </FormField>
+              />
             </FormGrid>
           </FormSection>
 
