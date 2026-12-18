@@ -147,7 +147,7 @@ export function Financeiro() {
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<FinancialSettings | null>(null);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [viewProjected, setViewProjected] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [transactionModal, setTransactionModal] = useState<FinancialTransaction | null>(null);
@@ -170,7 +170,7 @@ export function Financeiro() {
       type: 'saida' as const,
       category: 'Outros',
       amount: '',
-      due_date: format(new Date(), 'yyyy-MM-dd'),
+      due_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
       is_recurring: false,
       recurrence_months: '12',
     }),
@@ -185,7 +185,7 @@ export function Financeiro() {
     storageKey: settingsStorageKey,
     initialData: () => ({
       initial_balance: '0',
-      initial_balance_date: format(new Date(), 'yyyy-MM-dd'),
+      initial_balance_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
     }),
   });
 
@@ -299,8 +299,8 @@ export function Financeiro() {
     );
   }
 
-  const currentMonthIndex = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
+  const [currentMonthIndex] = useState(() => new Date().getMonth());
+  const [currentYear] = useState(() => new Date().getFullYear());
   const currentMonthData = cashflow.months[currentMonthIndex];
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
 
