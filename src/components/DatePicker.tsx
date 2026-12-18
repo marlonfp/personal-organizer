@@ -18,16 +18,19 @@ interface DatePickerProps {
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
   ({ label, error, value, onChange, placeholder, required, className, disabled, 'aria-label': ariaLabel, ...props }, ref) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [currentMonth, setCurrentMonth] = useState<Date>(() => value ? parseISO(value) : new Date('2024-01-01'));
-    const [selectedDate, setSelectedDate] = useState<Date | null>(() => value ? parseISO(value) : null);
+    // Use fixed initial date for SSR consistency, sync with value in useEffect
+    const [currentMonth, setCurrentMonth] = useState<Date>(() => new Date('2024-01-01'));
+    const [selectedDate, setSelectedDate] = useState<Date | null>(() => null);
     const inputRef = useRef<HTMLInputElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
     const [isHydrated, setIsHydrated] = useState(false);
 
     useEffect(() => {
       setIsHydrated(true);
-      if (!value) {
-        setCurrentMonth(new Date());
+      if (value) {
+        const parsed = parseISO(value);
+        setSelectedDate(parsed);
+        setCurrentMonth(parsed);
       }
     }, [value]);
 

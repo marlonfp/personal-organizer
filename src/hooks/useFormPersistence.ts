@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 
 interface UseFormPersistenceOptions<T> {
   storageKey: string;
@@ -13,26 +13,25 @@ export function useFormPersistence<T>({
   onRestore,
   debounceMs = 300,
 }: UseFormPersistenceOptions<T>) {
-  // Memoize initialData to prevent new object on each render
-  const memoizedInitialData = useMemo(() => initialData, []);
-
   // Always use initialData for SSR - consistent between server and client
-  const [formData, setFormData] = useState<T>(memoizedInitialData);
+  // NEVER read from sessionStorage during initial render to avoid hydration mismatch
+  const [formData, setFormData] = useState<T>(initialData);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
 
-  // Restore from sessionStorage on client mount only
+  // Restore from sessionStorage AFTER hydration (client-only)
   useEffect(() => {
     if (isInitialized.current) return;
     isInitialized.current = true;
 
+    // This runs after hydration on client only
     if (typeof window !== 'undefined') {
       try {
         const stored = sessionStorage.getItem(storageKey);
         if (stored) {
           const parsed = JSON.parse(stored);
-          const merged = { ...memoizedInitialData, ...parsed };
+          const merged = { ...initialData, ...parsed };
           setFormData(merged);
           onRestore?.(merged);
         }
@@ -40,7 +39,7 @@ export function useFormPersistence<T>({
         // Ignore parsing errors
       }
     }
-  }, [storageKey, memoizedInitialData, onRestore]);
+  }, [storageKey, initialData, onRestore]);
 
   const updateField = useCallback(
     (field: keyof T, value: unknown) => {
@@ -84,16 +83,16 @@ export function useFormPersistence<T>({
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(memoizedInitialData);
-  }, [storageKey, memoizedInitialData]);
+    setFormData(initialData);
+  }, [storageKey, initialData]);
 
   const reset = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(memoizedInitialData);
-  }, [storageKey, memoizedInitialData]);
+    setFormData(initialData);
+  }, [storageKey, initialData]);
 
   // Cleanup on unmount
   useEffect(() => {
