@@ -34,6 +34,8 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
         const parsed = parseISO(value);
         setSelectedDate(parsed);
         setCurrentMonth(parsed);
+      } else {
+        setSelectedDate(null);
       }
     }, [value]);
 
@@ -46,16 +48,6 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       document.addEventListener('mousedown', handleClickOutside);
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
-
-    useEffect(() => {
-      if (value) {
-        const parsed = parseISO(value);
-        setSelectedDate(parsed);
-        setCurrentMonth(parsed);
-      } else {
-        setSelectedDate(null);
-      }
-    }, [value]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const val = e.target.value;
@@ -131,7 +123,6 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
     const [today, setToday] = useState<Date>(() => new Date('2024-01-01'));
 
     useEffect(() => {
-      setIsHydrated(true);
       setToday(new Date());
     }, []);
 

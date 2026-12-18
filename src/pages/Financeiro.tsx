@@ -43,14 +43,16 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
 function useCashflowMatrix(
   transactions: FinancialTransaction[],
   settings: FinancialSettings | null,
-  selectedYear: number,
+  selectedYear: number | null,
   viewProjected: boolean
 ) {
   return useMemo(() => {
+    // Handle null selectedYear (SSR) by using a default year
+    const year = selectedYear ?? new Date().getFullYear();
     const initialBalance = settings?.initial_balance || 0;
     // Use UTC dates to avoid hydration mismatch between server (UTC) and client (local timezone)
-    const yearStart = new Date(Date.UTC(selectedYear, 0, 1, 0, 0, 0, 0));
-    const yearEnd = new Date(Date.UTC(selectedYear, 11, 31, 23, 59, 59, 999));
+    const yearStart = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
     const initialDate = settings?.initial_balance_date ? parseISO(settings.initial_balance_date) : yearStart;
 
     // Filter transactions for the selected year
@@ -71,12 +73,12 @@ function useCashflowMatrix(
     const initialYear = initialDate.getUTCFullYear();
 
     for (let month = 0; month < 12; month++) {
-      const monthStart = new Date(Date.UTC(selectedYear, month, 1, 0, 0, 0, 0));
-      const monthEnd = new Date(Date.UTC(selectedYear, month + 1, 0, 23, 59, 59, 999));
+      const monthStart = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+      const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
 
       // If initial date is in this month or later, use carryover
       // Otherwise, this month is before initial date
-      const isInitialMonthOrLater = selectedYear > initialYear || (selectedYear === initialYear && month >= initialMonth);
+      const isInitialMonthOrLater = year > initialYear || (year === initialYear && month >= initialMonth);
 
       if (!isInitialMonthOrLater && month === 0) {
         // Before initial date, balance is 0 or initial balance
@@ -105,7 +107,7 @@ function useCashflowMatrix(
 
       months.push({
         month,
-        year: selectedYear,
+        year: year,
         initial_balance: carryoverBalance,
         entries,
         recurring_exits: recurringExits,
@@ -118,7 +120,7 @@ function useCashflowMatrix(
     }
 
     // Use fixed format for initial_balance_date to avoid timezone issues with format()
-    const initialBalanceDateStr = settings?.initial_balance_date || `${selectedYear}-01-01`;
+    const initialBalanceDateStr = settings?.initial_balance_date || `${year}-01-01`;
 
     return {
       months,
@@ -166,7 +168,7 @@ export function Financeiro() {
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<FinancialSettings | null>(null);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
-  const [selectedYear, setSelectedYear] = useState(2024);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [viewProjected, setViewProjected] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [transactionModal, setTransactionModal] = useState<FinancialTransaction | null>(null);
@@ -174,6 +176,7 @@ export function Financeiro() {
   const [settingsModal, setSettingsModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string; groupId?: string } | null>(null);
   const [recurrenceGroupDelete, setRecurrenceGroupDelete] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Persistence hooks
   const transactionStorageKey = createFormStorageKey('financeiro', 'transaction');
@@ -198,18 +201,23 @@ export function Financeiro() {
   });
 
   useEffect(() => {
+    setIsHydrated(true);
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
     loadData();
   }, [user]);
 
   // Set correct year and update form initial dates on client mount
   useEffect(() => {
+    if (!isHydrated) return;
     const today = new Date();
     setSelectedYear(today.getFullYear());
     const todayStr = formatDateYMD(today);
     updateTransactionField('due_date', todayStr);
     updateSettingsField('initial_balance_date', todayStr);
-  }, []);
+  }, [isHydrated]);
 
   const loadData = async () => {
     if (!user) return;
@@ -296,7 +304,7 @@ export function Financeiro() {
   };
 
   const monthlyTransactions = useMemo(() => {
-    if (selectedMonth === null) return [];
+    if (selectedMonth === null || selectedYear === null) return [];
     // Use UTC dates to avoid timezone issues
     const monthStart = new Date(Date.UTC(selectedYear, selectedMonth, 1, 0, 0, 0, 0));
     const monthEnd = new Date(Date.UTC(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999));
@@ -317,17 +325,18 @@ export function Financeiro() {
     );
   }
 
-  const [currentMonthIndex, setCurrentMonthIndex] = useState(0);
-  const [currentYear, setCurrentYear] = useState(2024);
-  const currentMonthData = cashflow.months[currentMonthIndex];
+  const [currentMonthIndex, setCurrentMonthIndex] = useState<number | null>(null);
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
+  const currentMonthData = currentMonthIndex !== null ? cashflow.months[currentMonthIndex] : null;
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
 
   // Update current month/year on client mount
   useEffect(() => {
+    if (!isHydrated) return;
     const today = new Date();
     setCurrentMonthIndex(today.getMonth());
     setCurrentYear(today.getFullYear());
-  }, []);
+  }, [isHydrated]);
 
   // Handle opening transaction modal with existing data or new
   const openTransactionModal = (transaction?: FinancialTransaction | null) => {
@@ -445,13 +454,14 @@ export function Financeiro() {
           <FormField
             label="Ano"
             type="select"
-            value={selectedYear.toString()}
+            value={selectedYear?.toString() || ''}
             onChange={(v: string) => { setSelectedYear(parseInt(v)); setSelectedMonth(null); }}
             options={Array.from({ length: 5 }, (_, i) => {
-              const y = currentYear - 1 + i;
+              const y = (currentYear || new Date().getFullYear()) - 1 + i;
               return { value: y.toString(), label: y.toString() };
             })}
             className="w-36"
+            disabled={!isHydrated}
           />
           <label className="flex items-center gap-2 text-sm text-zinc-300">
             <input
@@ -595,7 +605,8 @@ export function Financeiro() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-zinc-100">
               Lançamentos de {(() => {
-                const d = new Date(Date.UTC(selectedYear, selectedMonth!, 1));
+                if (selectedYear === null || selectedMonth === null) return '';
+                const d = new Date(Date.UTC(selectedYear, selectedMonth, 1));
                 return formatMonthYear(d);
               })()}
             </h2>
