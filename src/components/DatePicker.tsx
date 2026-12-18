@@ -122,7 +122,13 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       weeks.push(week);
     }
 
-    const today = new Date(); // Used only in event handlers (client-side)
+    // Use fixed date for SSR, update on client mount
+    const [today, setToday] = useState<Date>(() => new Date('2024-01-01'));
+
+    useEffect(() => {
+      setToday(new Date());
+    }, []);
+
     const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
 
     return (
