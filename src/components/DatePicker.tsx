@@ -18,10 +18,18 @@ interface DatePickerProps {
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
   ({ label, error, value, onChange, placeholder, required, className, disabled, 'aria-label': ariaLabel, ...props }, ref) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [currentMonth, setCurrentMonth] = useState<Date>(() => value ? parseISO(value) : new Date());
+    const [currentMonth, setCurrentMonth] = useState<Date>(() => value ? parseISO(value) : new Date('2024-01-01'));
     const [selectedDate, setSelectedDate] = useState<Date | null>(() => value ? parseISO(value) : null);
     const inputRef = useRef<HTMLInputElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
+    const [isHydrated, setIsHydrated] = useState(false);
+
+    useEffect(() => {
+      setIsHydrated(true);
+      if (!value) {
+        setCurrentMonth(new Date());
+      }
+    }, [value]);
 
     useEffect(() => {
       function handleClickOutside(event: MouseEvent) {
@@ -113,12 +121,10 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       weeks.push(week);
     }
 
-    const [today, setToday] = useState<Date>(() => new Date());
-    const [isHydrated, setIsHydrated] = useState(false);
+    const [today, setToday] = useState<Date>(() => new Date('2024-01-01'));
 
     useEffect(() => {
       setToday(new Date());
-      setIsHydrated(true);
     }, []);
 
     const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
