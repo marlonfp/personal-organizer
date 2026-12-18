@@ -7,13 +7,13 @@ import {
   RotateCcw,
   CheckCircle2, Settings, Save
 } from 'lucide-react';
-import { format, parseISO, addMonths } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { parseISO, addMonths } from 'date-fns';
 import { DatePicker } from '../components/DatePicker';
 import { Modal } from '../components/Modal';
 import { FormField } from '../components/FormField';
 import { FormSection, FormGrid, FormActions } from '../components/FormSection';
 import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
+import { formatDateYMD, formatDateDMY, formatDateDM, formatMonthYear, formatMonthShortYear } from '../utils/dateUtils';
 
 const TRANSACTION_CATEGORIES = [
   'Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação',
@@ -206,7 +206,7 @@ export function Financeiro() {
   useEffect(() => {
     const today = new Date();
     setSelectedYear(today.getFullYear());
-    const todayStr = format(today, 'yyyy-MM-dd');
+    const todayStr = formatDateYMD(today);
     updateTransactionField('due_date', todayStr);
     updateSettingsField('initial_balance_date', todayStr);
   }, []);
@@ -287,7 +287,7 @@ export function Financeiro() {
         user_id: user.id,
         is_paid: false,
         recurrence_group_id: groupId,
-        due_date: format(new Date(dueDate.getTime()), 'yyyy-MM-dd'),
+        due_date: formatDateYMD(dueDate),
       };
     });
 
@@ -478,8 +478,7 @@ export function Financeiro() {
         <div className="elevated">
           <p className="label">Saldo Inicial ({(() => {
             const d = parseISO(cashflow.initial_balance_date);
-            const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-            return `${months[d.getUTCMonth()]}/${d.getUTCFullYear()}`;
+            return formatMonthShortYear(d);
           })()})</p>
           <p className="kpi-value mt-1 tabular-nums">{cashflow.initial_balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}</p>
         </div>
@@ -595,7 +594,10 @@ export function Financeiro() {
         <div className="elevated">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-zinc-100">
-              Lançamentos de {format(new Date(selectedYear, selectedMonth!, 1), 'MMMM/yyyy', { locale: ptBR })}
+              Lançamentos de {(() => {
+                const d = new Date(Date.UTC(selectedYear, selectedMonth!, 1));
+                return formatMonthYear(d);
+              })()}
             </h2>
             <button onClick={() => setSelectedMonth(null)} className="btn-secondary text-xs gap-1">
               <X className="w-3 h-3" />
@@ -650,7 +652,7 @@ export function Financeiro() {
                       <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
                         {(() => {
                           const d = parseISO(t.due_date);
-                          return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+                          return formatDateDM(d);
                         })()}
                       </td>
                       <td className="table-cell hidden xl:table-cell text-center">
@@ -804,7 +806,7 @@ export function Financeiro() {
                     <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
                       {(() => {
                         const d = parseISO(t.due_date);
-                        return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+                        return formatDateDMY(d);
                       })()}
                     </td>
                     <td className="table-cell hidden xl:table-cell text-center">

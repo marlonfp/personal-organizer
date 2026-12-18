@@ -1,7 +1,7 @@
 import { forwardRef, useState, useRef, useEffect } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
-import { format, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameDay, isSameMonth, isBefore } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameDay, isSameMonth, isBefore } from 'date-fns';
+import { formatDateYMD, formatDateDMY, formatMonthYear } from '../utils/dateUtils';
 
 interface DatePickerProps {
   label?: string;
@@ -70,7 +70,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
     };
 
     const handleDayClick = (day: Date) => {
-      const formatted = format(day, 'yyyy-MM-dd');
+      const formatted = formatDateYMD(day);
       onChange?.(formatted);
       setSelectedDate(day);
       setIsOpen(false);
@@ -135,7 +135,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       setToday(new Date());
     }, []);
 
-    const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
+    const monthYear = formatMonthYear(currentMonth);
 
     return (
       <div className={`relative ${className || ''}`} ref={pickerRef}>
@@ -146,7 +146,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
             type="text"
             inputMode="numeric"
             placeholder={placeholder || 'DD/MM/AAAA'}
-            value={selectedDate ? format(selectedDate, 'dd/MM/yyyy', { locale: ptBR }) : ''}
+            value={selectedDate ? formatDateDMY(selectedDate) : ''}
             onChange={handleInputChange}
             onClick={() => !disabled && setIsOpen(true)}
             onFocus={() => !disabled && setIsOpen(true)}
@@ -219,7 +219,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
                           }
                           ${isDisabled ? 'opacity-40 cursor-not-allowed' : ''}
                         `}
-                        aria-label={format(day, 'dd/MM/yyyy', { locale: ptBR })}
+                        aria-label={formatDateDMY(day)}
                         aria-selected={isSelected ? 'true' : 'false'}
                         aria-current={isToday ? 'date' : undefined}
                       >
@@ -238,7 +238,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
                 onClick={() => {
                   const now = new Date();
                   setSelectedDate(now);
-                  const formatted = format(now, 'yyyy-MM-dd');
+                  const formatted = formatDateYMD(now);
                   onChange?.(formatted);
                   setIsOpen(false);
                 }}
