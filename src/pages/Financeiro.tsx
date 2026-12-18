@@ -444,46 +444,6 @@ export function Financeiro() {
     });
   };
 
-  // Filter and sort transactions for the filterable table
-  const [transactionFilters, setTransactionFilters] = useState<{
-    search: string;
-    type: 'all' | 'entrada' | 'saida';
-    category: string;
-    status: 'all' | 'pago' | 'pendente';
-    month: number | 'all';
-  }>({
-    search: '',
-    type: 'all',
-    category: 'all',
-    status: 'all',
-    month: 'all',
-  });
-
-  const filteredTransactions = useMemo(() => {
-    return transactions
-      .filter(t => {
-        if (transactionFilters.search) {
-          const searchLower = transactionFilters.search.toLowerCase();
-          if (!t.description.toLowerCase().includes(searchLower) &&
-              !t.category.toLowerCase().includes(searchLower)) {
-            return false;
-          }
-        }
-        if (transactionFilters.type !== 'all' && t.type !== transactionFilters.type) return false;
-        if (transactionFilters.category !== 'all' && t.category !== transactionFilters.category) return false;
-        if (transactionFilters.status !== 'all') {
-          if (transactionFilters.status === 'pago' && !t.is_paid) return false;
-          if (transactionFilters.status === 'pendente' && t.is_paid) return false;
-        }
-        if (transactionFilters.month !== 'all') {
-          const dueDate = parseISO(t.due_date);
-          if (dueDate.getMonth() !== transactionFilters.month) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => parseISO(b.due_date).getTime() - parseISO(a.due_date).getTime());
-  }, [transactions, transactionFilters]);
-
   return (
     <div className="space-y-6">
       {/* Header */}
