@@ -127,6 +127,7 @@ interface GedDocument {
 export function GED() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [isHydrated, setIsHydrated] = useState(false);
   const [documents, setDocuments] = useState<GedDocument[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -142,6 +143,10 @@ export function GED() {
   const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [tagsInput, setTagsInput] = useState('');
   const [folderInput, setFolderInput] = useState('');
+
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -464,12 +469,12 @@ export function GED() {
         <div className="elevated">
           <p className="label">Documentos Este Mês</p>
           <p className="kpi-value mt-1 tabular-nums">
-            {filteredDocuments.filter(doc => {
+            {isHydrated ? filteredDocuments.filter(doc => {
               const uploadDate = new Date(doc.uploaded_at);
               const now = new Date();
               return uploadDate.getMonth() === now.getMonth() &&
                      uploadDate.getFullYear() === now.getFullYear();
-            }).length}
+            }).length : '—'}
           </p>
         </div>
         <div className="elevated">

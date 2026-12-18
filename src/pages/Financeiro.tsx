@@ -44,11 +44,13 @@ function useCashflowMatrix(
   transactions: FinancialTransaction[],
   settings: FinancialSettings | null,
   selectedYear: number | null,
-  viewProjected: boolean
+  viewProjected: boolean,
+  isHydrated: boolean
 ) {
   return useMemo(() => {
-    // Handle null selectedYear (SSR) by using a default year
-    const year = selectedYear ?? new Date().getFullYear();
+    // Use fixed year 2024 for SSR to avoid hydration mismatch
+    // Only use real current year after hydration
+    const year = isHydrated && selectedYear ? selectedYear : 2024;
     const initialBalance = settings?.initial_balance || 0;
     // Use UTC dates to avoid hydration mismatch between server (UTC) and client (local timezone)
     const yearStart = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
@@ -238,7 +240,7 @@ export function Financeiro() {
     }
   };
 
-  const cashflow = useCashflowMatrix(transactions, settings, selectedYear, viewProjected);
+  const cashflow = useCashflowMatrix(transactions, settings, selectedYear, viewProjected, isHydrated);
 
   // Settings actions
   const handleSaveSettings = async (data: { initial_balance: number; initial_balance_date: string }) => {
@@ -457,7 +459,8 @@ export function Financeiro() {
             value={selectedYear?.toString() || ''}
             onChange={(v: string) => { setSelectedYear(parseInt(v)); setSelectedMonth(null); }}
             options={Array.from({ length: 5 }, (_, i) => {
-              const y = (currentYear || new Date().getFullYear()) - 1 + i;
+              const baseYear = isHydrated && currentYear ? currentYear : 2024;
+              const y = baseYear - 1 + i;
               return { value: y.toString(), label: y.toString() };
             })}
             className="w-36"
