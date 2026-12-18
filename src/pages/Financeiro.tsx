@@ -165,15 +165,15 @@ export function Financeiro() {
     reset: resetTransactionForm,
   } = useFormPersistence<TransactionFormData>({
     storageKey: transactionStorageKey,
-    initialData: () => ({
+    initialData: {
       description: '',
       type: 'saida' as const,
       category: 'Outros',
       amount: '',
-      due_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
+      due_date: '2024-01-01',
       is_recurring: false,
       recurrence_months: '12',
-    }),
+    },
   });
 
   const settingsStorageKey = createFormStorageKey('financeiro', 'settings');
@@ -183,16 +183,23 @@ export function Financeiro() {
     clear: clearSettingsForm,
   } = useFormPersistence<SettingsFormData>({
     storageKey: settingsStorageKey,
-    initialData: () => ({
+    initialData: {
       initial_balance: '0',
-      initial_balance_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
-    }),
+      initial_balance_date: '2024-01-01',
+    },
   });
 
   useEffect(() => {
     if (!user) return;
     loadData();
   }, [user]);
+
+  // Update form initial dates on client mount
+  useEffect(() => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    updateTransactionField('due_date', today);
+    updateSettingsField('initial_balance_date', today);
+  }, []);
 
   const loadData = async () => {
     if (!user) return;
@@ -317,7 +324,7 @@ export function Financeiro() {
         type: transaction.type || 'saida',
         category: transaction.category || 'Outros',
         amount: transaction.amount?.toString() || '',
-        due_date: transaction.due_date || format(new Date(), 'yyyy-MM-dd'),
+        due_date: transaction.due_date || '2024-01-01',
         is_recurring: transaction.is_recurring || false,
         recurrence_months: '12',
       }).forEach(([key, value]) => {

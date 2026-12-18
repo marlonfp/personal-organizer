@@ -2,27 +2,9 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 
 interface UseFormPersistenceOptions<T> {
   storageKey: string;
-  initialData: T | (() => T);
+  initialData: T;
   onRestore?: (data: T) => void;
   debounceMs?: number;
-}
-
-function readFromStorage<T>(storageKey: string, initialData: T): T {
-  if (typeof window === 'undefined') return initialData;
-  try {
-    const stored = sessionStorage.getItem(storageKey);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      return { ...initialData, ...parsed };
-    }
-  } catch {
-    // Ignore parsing errors
-  }
-  return initialData;
-}
-
-function getInitialData<T>(initialData: T | (() => T)): T {
-  return typeof initialData === 'function' ? (initialData as () => T)() : initialData;
 }
 
 export function useFormPersistence<T>({
@@ -31,23 +13,31 @@ export function useFormPersistence<T>({
   onRestore,
   debounceMs = 300,
 }: UseFormPersistenceOptions<T>) {
-  const resolvedInitialData = getInitialData(initialData);
-  const [formData, setFormData] = useState<T>(() => readFromStorage(storageKey, resolvedInitialData));
+  // Always use initialData for SSR - consistent between server and client
+  const [formData, setFormData] = useState<T>(initialData);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
 
-  // Restore on mount (client-side only)
+  // Restore from sessionStorage on client mount only
   useEffect(() => {
     if (isInitialized.current) return;
     isInitialized.current = true;
 
-    const storedData = readFromStorage(storageKey, resolvedInitialData);
-    if (storedData !== resolvedInitialData) {
-      setFormData(storedData);
-      onRestore?.(storedData);
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = sessionStorage.getItem(storageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          const merged = { ...initialData, ...parsed };
+          setFormData(merged);
+          onRestore?.(merged);
+        }
+      } catch {
+        // Ignore parsing errors
+      }
     }
-  }, [storageKey, resolvedInitialData, onRestore]);
+  }, [storageKey, initialData, onRestore]);
 
   const updateField = useCallback(
     (field: keyof T, value: unknown) => {
