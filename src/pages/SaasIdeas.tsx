@@ -29,6 +29,36 @@ const STATUS_OPTIONS: Array<{ value: SaasProject['status']; label: string }> = [
 const TASK_CATEGORIES = ['feature', 'bug', 'infra', 'marketing'] as const;
 const TASK_PRIORITIES = ['alta', 'media', 'baixa'] as const;
 
+// Memoized initial data to prevent new object references on each render
+const PROJECT_INITIAL_DATA: ProjectFormData = {
+  name: '',
+  description: '',
+  status: 'ideia',
+  repo_url: '',
+  deploy_url: '',
+  mrr_target: '',
+  priority: '2',
+};
+
+const TASK_INITIAL_DATA: TaskFormData = {
+  title: '',
+  project_id: '',
+  category: 'feature',
+  priority: 'media',
+  due_date: '',
+  notes: '',
+  is_done: false,
+};
+
+const IDEA_INITIAL_DATA: IdeaFormData = {
+  title: '',
+  problem_statement: '',
+  target_audience: '',
+  monetization_model: '',
+  potential_score: 3,
+  effort_score: 3,
+};
+
 interface ProjectFormData {
   name: string;
   description: string;
@@ -121,15 +151,7 @@ export function SaasIdeas() {
     reset: resetProjectForm,
   } = useFormPersistence<ProjectFormData>({
     storageKey: projectStorageKey,
-    initialData: {
-      name: '',
-      description: '',
-      status: 'ideia',
-      repo_url: '',
-      deploy_url: '',
-      mrr_target: '',
-      priority: '2',
-    },
+    initialData: PROJECT_INITIAL_DATA,
   });
 
   const taskStorageKey = createFormStorageKey('saas', 'task');
@@ -140,15 +162,7 @@ export function SaasIdeas() {
     reset: resetTaskForm,
   } = useFormPersistence<TaskFormData>({
     storageKey: taskStorageKey,
-    initialData: {
-      title: '',
-      project_id: '',
-      category: 'feature',
-      priority: 'media',
-      due_date: '',
-      notes: '',
-      is_done: false,
-    },
+    initialData: TASK_INITIAL_DATA,
   });
 
   const ideaStorageKey = createFormStorageKey('saas', 'idea');
@@ -159,14 +173,7 @@ export function SaasIdeas() {
     reset: resetIdeaForm,
   } = useFormPersistence<IdeaFormData>({
     storageKey: ideaStorageKey,
-    initialData: {
-      title: '',
-      problem_statement: '',
-      target_audience: '',
-      monetization_model: '',
-      potential_score: 3,
-      effort_score: 3,
-    },
+    initialData: IDEA_INITIAL_DATA,
   });
 
   useEffect(() => {

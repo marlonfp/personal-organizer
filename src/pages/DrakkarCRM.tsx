@@ -82,6 +82,43 @@ interface LaunchToFinanceFormData {
   [key: string]: unknown;
 }
 
+// Memoized initial data to prevent new object references on each render
+const DEAL_INITIAL_DATA: DealFormData = {
+  client_name: '',
+  country_region: '',
+  boat_model: '190',
+  stage: 'lead',
+  deal_value: '',
+  currency: 'BRL',
+  commission_rate: '5',
+  expected_payment_days: '30',
+  notes: '',
+};
+
+const CONTACT_INITIAL_DATA: ContactFormData = {
+  contact_name: '',
+  contact_email: '',
+  contact_phone: '',
+  role_title: '',
+  notes: '',
+  deal_id: '',
+};
+
+const COMMISSION_INITIAL_DATA: CommissionFormData = {
+  status: 'prevista',
+  expected_payment_date: '',
+  paid_at: '',
+};
+
+const LAUNCH_TO_FINANCE_INITIAL_DATA: LaunchToFinanceFormData = {
+  originalAmount: 0,
+  originalCurrency: 'BRL',
+  expected_payment_date: '',
+  amount_brl: '',
+  due_date: '',
+  category: 'Comissão Drakkar',
+};
+
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
   const statusColors: Record<string, string> = {
@@ -213,17 +250,7 @@ export function DrakkarCRM() {
     reset: resetDealForm,
   } = useFormPersistence<DealFormData>({
     storageKey: dealStorageKey,
-    initialData: {
-      client_name: '',
-      country_region: '',
-      boat_model: '190',
-      stage: 'lead',
-      deal_value: '',
-      currency: 'BRL',
-      commission_rate: '5',
-      expected_payment_days: '30',
-      notes: '',
-    },
+    initialData: DEAL_INITIAL_DATA,
   });
 
   const contactStorageKey = createFormStorageKey('drakkar', 'contact');
@@ -234,14 +261,7 @@ export function DrakkarCRM() {
     reset: resetContactForm,
   } = useFormPersistence<ContactFormData>({
     storageKey: contactStorageKey,
-    initialData: {
-      contact_name: '',
-      contact_email: '',
-      contact_phone: '',
-      role_title: '',
-      notes: '',
-      deal_id: '',
-    },
+    initialData: CONTACT_INITIAL_DATA,
   });
 
   const commissionStorageKey = createFormStorageKey('drakkar', 'commission');
@@ -252,11 +272,7 @@ export function DrakkarCRM() {
     reset: resetCommissionForm,
   } = useFormPersistence<CommissionFormData>({
     storageKey: commissionStorageKey,
-    initialData: {
-      status: 'prevista',
-      expected_payment_date: '',
-      paid_at: '',
-    },
+    initialData: COMMISSION_INITIAL_DATA,
   });
 
   const launchToFinanceStorageKey = createFormStorageKey('drakkar', 'launchToFinance');
@@ -267,14 +283,7 @@ export function DrakkarCRM() {
     reset: resetLaunchToFinanceForm,
   } = useFormPersistence<LaunchToFinanceFormData>({
     storageKey: launchToFinanceStorageKey,
-    initialData: {
-      originalAmount: 0,
-      originalCurrency: 'BRL',
-      expected_payment_date: '',
-      amount_brl: '',
-      due_date: '',
-      category: 'Comissão Drakkar',
-    },
+    initialData: LAUNCH_TO_FINANCE_INITIAL_DATA,
   });
 
   // DRAG AND DROP SENSORS - Must be called at the top level
