@@ -142,6 +142,22 @@ interface SettingsFormData {
   [key: string]: unknown;
 }
 
+// Memoized initial data to prevent new object references on each render
+const TRANSACTION_INITIAL_DATA: TransactionFormData = {
+  description: '',
+  type: 'saida',
+  category: 'Outros',
+  amount: '',
+  due_date: '2024-01-01',
+  is_recurring: false,
+  recurrence_months: '12',
+};
+
+const SETTINGS_INITIAL_DATA: SettingsFormData = {
+  initial_balance: '0',
+  initial_balance_date: '2024-01-01',
+};
+
 export function Financeiro() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -165,15 +181,7 @@ export function Financeiro() {
     reset: resetTransactionForm,
   } = useFormPersistence<TransactionFormData>({
     storageKey: transactionStorageKey,
-    initialData: {
-      description: '',
-      type: 'saida' as const,
-      category: 'Outros',
-      amount: '',
-      due_date: '2024-01-01',
-      is_recurring: false,
-      recurrence_months: '12',
-    },
+    initialData: TRANSACTION_INITIAL_DATA,
   });
 
   const settingsStorageKey = createFormStorageKey('financeiro', 'settings');
@@ -183,10 +191,7 @@ export function Financeiro() {
     clear: clearSettingsForm,
   } = useFormPersistence<SettingsFormData>({
     storageKey: settingsStorageKey,
-    initialData: {
-      initial_balance: '0',
-      initial_balance_date: '2024-01-01',
-    },
+    initialData: SETTINGS_INITIAL_DATA,
   });
 
   useEffect(() => {
