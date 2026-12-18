@@ -7,7 +7,7 @@ import {
   RotateCcw,
   CheckCircle2, Settings, Save
 } from 'lucide-react';
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, startOfYear, endOfYear } from 'date-fns';
+import { format, parseISO, addMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { DatePicker } from '../components/DatePicker';
 import { Modal } from '../components/Modal';
@@ -49,8 +49,8 @@ function useCashflowMatrix(
   return useMemo(() => {
     const initialBalance = settings?.initial_balance || 0;
     // Use UTC dates to avoid hydration mismatch between server (UTC) and client (local timezone)
-    const yearStart = startOfYear(new Date(Date.UTC(selectedYear, 0, 1)));
-    const yearEnd = endOfYear(new Date(Date.UTC(selectedYear, 0, 1)));
+    const yearStart = new Date(Date.UTC(selectedYear, 0, 1, 0, 0, 0, 0));
+    const yearEnd = new Date(Date.UTC(selectedYear, 11, 31, 23, 59, 59, 999));
     const initialDate = settings?.initial_balance_date ? parseISO(settings.initial_balance_date) : yearStart;
 
     // Filter transactions for the selected year
@@ -67,13 +67,12 @@ function useCashflowMatrix(
     let carryoverBalance = initialBalance;
 
     // Check if initial date is before the year
-    const initialMonth = initialDate.getMonth();
-    const initialYear = initialDate.getFullYear();
+    const initialMonth = initialDate.getUTCMonth();
+    const initialYear = initialDate.getUTCFullYear();
 
     for (let month = 0; month < 12; month++) {
-      const monthDate = new Date(Date.UTC(selectedYear, month, 1));
-      const monthStart = startOfMonth(monthDate);
-      const monthEnd = endOfMonth(monthDate);
+      const monthStart = new Date(Date.UTC(selectedYear, month, 1, 0, 0, 0, 0));
+      const monthEnd = new Date(Date.UTC(selectedYear, month + 1, 0, 23, 59, 59, 999));
 
       // If initial date is in this month or later, use carryover
       // Otherwise, this month is before initial date
@@ -118,10 +117,13 @@ function useCashflowMatrix(
       carryoverBalance = finalBalance;
     }
 
+    // Use fixed format for initial_balance_date to avoid timezone issues with format()
+    const initialBalanceDateStr = settings?.initial_balance_date || `${selectedYear}-01-01`;
+
     return {
       months,
       initial_balance: initialBalance,
-      initial_balance_date: settings?.initial_balance_date || format(yearStart, 'yyyy-MM-dd'),
+      initial_balance_date: initialBalanceDateStr,
     };
   }, [transactions, settings, selectedYear, viewProjected]);
 }
@@ -285,7 +287,7 @@ export function Financeiro() {
         user_id: user.id,
         is_paid: false,
         recurrence_group_id: groupId,
-        due_date: format(dueDate, 'yyyy-MM-dd'),
+        due_date: format(new Date(dueDate.getTime()), 'yyyy-MM-dd'),
       };
     });
 
@@ -295,8 +297,9 @@ export function Financeiro() {
 
   const monthlyTransactions = useMemo(() => {
     if (selectedMonth === null) return [];
-    const monthStart = startOfMonth(new Date(selectedYear, selectedMonth, 1));
-    const monthEnd = endOfMonth(new Date(selectedYear, selectedMonth, 1));
+    // Use UTC dates to avoid timezone issues
+    const monthStart = new Date(Date.UTC(selectedYear, selectedMonth, 1, 0, 0, 0, 0));
+    const monthEnd = new Date(Date.UTC(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999));
     return transactions.filter(t => {
       const dueDate = parseISO(t.due_date);
       return dueDate >= monthStart && dueDate <= monthEnd;
@@ -473,7 +476,11 @@ export function Financeiro() {
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="elevated">
-          <p className="label">Saldo Inicial ({format(parseISO(cashflow.initial_balance_date), 'MMM/yyyy', { locale: ptBR })})</p>
+          <p className="label">Saldo Inicial ({(() => {
+            const d = parseISO(cashflow.initial_balance_date);
+            const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+            return `${months[d.getUTCMonth()]}/${d.getUTCFullYear()}`;
+          })()})</p>
           <p className="kpi-value mt-1 tabular-nums">{cashflow.initial_balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}</p>
         </div>
         <div className="elevated">
@@ -510,7 +517,10 @@ export function Financeiro() {
                     onClick={() => setSelectedMonth(selectedMonth === i ? null : i)}
                     style={{ minWidth: '100px' }}
                   >
-                    {format(new Date(m.year, m.month, 1), 'MMM', { locale: ptBR })}
+                    {(() => {
+                      const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+                      return months[m.month];
+                    })()}
                   </th>
                 ))}
               </tr>
@@ -638,7 +648,10 @@ export function Financeiro() {
                         {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
-                        {format(parseISO(t.due_date), 'dd/MM', { locale: ptBR })}
+                        {(() => {
+                          const d = parseISO(t.due_date);
+                          return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+                        })()}
                       </td>
                       <td className="table-cell hidden xl:table-cell text-center">
                         {t.is_recurring ? <RotateCcw className="w-4 h-4 text-zinc-500 mx-auto" /> : '—'}
@@ -733,7 +746,10 @@ export function Financeiro() {
                 { value: 'all', label: 'Todos' },
                 ...Array.from({ length: 12 }, (_, i) => ({
                   value: i.toString(),
-                  label: format(new Date(selectedYear, i, 1), 'MMM', { locale: ptBR }),
+                  label: (() => {
+                    const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+                    return months[i];
+                  })(),
                 })),
               ]}
               className="w-36"
@@ -786,7 +802,10 @@ export function Financeiro() {
                       {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
-                      {format(parseISO(t.due_date), 'dd/MM/yyyy', { locale: ptBR })}
+                      {(() => {
+                        const d = parseISO(t.due_date);
+                        return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+                      })()}
                     </td>
                     <td className="table-cell hidden xl:table-cell text-center">
                       {t.is_recurring ? <RotateCcw className="w-4 h-4 text-zinc-500 mx-auto" /> : '—'}
