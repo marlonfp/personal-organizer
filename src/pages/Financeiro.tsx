@@ -10,6 +10,10 @@ import {
 import { format, parseISO, startOfMonth, endOfMonth, addMonths, startOfYear, endOfYear } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { DatePicker } from '../components/DatePicker';
+import { Modal } from '../components/Modal';
+import { FormField } from '../components/FormField';
+import { FormSection, FormGrid, FormActions } from '../components/FormSection';
+import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
 
 const TRANSACTION_CATEGORIES = [
   'Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação',
@@ -32,74 +36,6 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
     <span className={`${baseClasses} ${statusColors[key] || 'bg-zinc-800/50 text-zinc-400 border-zinc-700/50'} ${className}`}>
       {children}
     </span>
-  );
-}
-
-function Modal({ isOpen, onClose, title, children, size = 'md' }: {
-  isOpen: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
-}) {
-  if (!isOpen) return null;
-
-  const sizes = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80">
-      <div className={`${sizes[size]} w-full zinc-900 border border-zinc-800 rounded-lg shadow-[0_4px_12px_rgba(0,0,0,0.4)] overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
-          <button onClick={onClose} className="p-1 text-zinc-500 hover:text-zinc-300 rounded-md hover:bg-zinc-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="p-4 max-h-[70vh] overflow-y-auto">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Input({ label, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <input className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`} {...props} />
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-interface SelectProps<T extends string = string> {
-  label: string;
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onValueChange: (value: T) => void;
-  error?: string;
-}
-
-function Select<T extends string = string>({ label, options, value, onValueChange, error, ...props }: SelectProps<T> & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'>) {
-  return (
-    <div className="space-y-1.5">
-      <label className="label">{label}</label>
-      <select
-        value={value}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onValueChange(e.target.value as T)}
-        className={`input ${error ? 'border-rose-500/50 focus:ring-rose-500' : ''}`}
-        {...props}
-      >
-        {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-      </select>
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
   );
 }
 
@@ -189,18 +125,69 @@ function useCashflowMatrix(
   }, [transactions, settings, selectedYear, viewProjected]);
 }
 
+interface TransactionFormData {
+  description: string;
+  type: 'entrada' | 'saida';
+  category: string;
+  amount: string;
+  due_date: string;
+  is_recurring: boolean;
+  recurrence_months: string;
+  [key: string]: unknown;
+}
+
+interface SettingsFormData {
+  initial_balance: string;
+  initial_balance_date: string;
+  [key: string]: unknown;
+}
+
 export function Financeiro() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<FinancialSettings | null>(null);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [viewProjected, setViewProjected] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [transactionModal, setTransactionModal] = useState<FinancialTransaction | null>(null);
+  const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [settingsModal, setSettingsModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string; groupId?: string } | null>(null);
   const [recurrenceGroupDelete, setRecurrenceGroupDelete] = useState<string | null>(null);
+
+  // Persistence hooks
+  const transactionStorageKey = createFormStorageKey('financeiro', 'transaction');
+  const {
+    formData: transactionFormData,
+    updateField: updateTransactionField,
+    clear: clearTransactionForm,
+    reset: resetTransactionForm,
+  } = useFormPersistence<TransactionFormData>({
+    storageKey: transactionStorageKey,
+    initialData: () => ({
+      description: '',
+      type: 'saida' as const,
+      category: 'Outros',
+      amount: '',
+      due_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
+      is_recurring: false,
+      recurrence_months: '12',
+    }),
+  });
+
+  const settingsStorageKey = createFormStorageKey('financeiro', 'settings');
+  const {
+    formData: settingsFormData,
+    updateField: updateSettingsField,
+    clear: clearSettingsForm,
+  } = useFormPersistence<SettingsFormData>({
+    storageKey: settingsStorageKey,
+    initialData: () => ({
+      initial_balance: '0',
+      initial_balance_date: typeof window !== 'undefined' ? format(new Date(), 'yyyy-MM-dd') : '2024-01-01',
+    }),
+  });
 
   useEffect(() => {
     if (!user) return;
@@ -235,7 +222,7 @@ export function Financeiro() {
       user_id: user.id,
       ...data,
     } as any);
-    if (!error) { loadData(); setSettingsModal(false); }
+    if (!error) { loadData(); setSettingsModal(false); clearSettingsForm(); }
   };
 
   // Transaction actions
@@ -246,7 +233,7 @@ export function Financeiro() {
       user_id: user.id,
       is_paid: false,
     } as any);
-    if (!error) { loadData(); setTransactionModal(null); }
+    if (!error) { loadData(); setTransactionModal(null); clearTransactionForm(); }
   };
 
   const handleUpdateTransaction = async (id: string, data: Partial<FinancialTransaction>) => {
@@ -288,7 +275,7 @@ export function Financeiro() {
     });
 
     const { error } = await supabase.from('financial_transactions').insert(inserts as any);
-    if (!error) { loadData(); setTransactionModal(null); }
+    if (!error) { loadData(); setTransactionModal(null); clearTransactionForm(); }
   };
 
   const monthlyTransactions = useMemo(() => {
@@ -312,10 +299,114 @@ export function Financeiro() {
     );
   }
 
-  const currentMonthIndex = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
+  const [currentMonthIndex] = useState(() => new Date().getMonth());
+  const [currentYear] = useState(() => new Date().getFullYear());
   const currentMonthData = cashflow.months[currentMonthIndex];
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
+
+  // Handle opening transaction modal with existing data or new
+  const openTransactionModal = (transaction?: FinancialTransaction | null) => {
+    if (transaction) {
+      // Editing existing transaction - reset form and populate
+      resetTransactionForm();
+      // Use updateMultiple to set all fields at once
+      // Note: We need to use the hook's updateMultiple, but it's not exported directly
+      // For now, set the state directly by updating each field
+      Object.entries({
+        description: transaction.description || '',
+        type: transaction.type || 'saida',
+        category: transaction.category || 'Outros',
+        amount: transaction.amount?.toString() || '',
+        due_date: transaction.due_date || format(new Date(), 'yyyy-MM-dd'),
+        is_recurring: transaction.is_recurring || false,
+        recurrence_months: '12',
+      }).forEach(([key, value]) => {
+        updateTransactionField(key as keyof TransactionFormData, value);
+      });
+    } else {
+      // New transaction - reset to defaults
+      clearTransactionForm();
+    }
+    setTransactionModal(transaction || null);
+    setIsTransactionModalOpen(true);
+  };
+
+  const closeTransactionModal = () => {
+    setTransactionModal(null);
+    setIsTransactionModalOpen(false);
+    clearTransactionForm();
+  };
+
+  const handleTransactionSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      description: transactionFormData.description,
+      type: transactionFormData.type as 'entrada' | 'saida',
+      category: transactionFormData.category,
+      amount: parseFloat(transactionFormData.amount),
+      due_date: transactionFormData.due_date,
+      is_recurring: transactionFormData.is_recurring,
+    };
+
+    if (transactionFormData.is_recurring && !transactionModal?.id) {
+      handleCreateRecurring(data, parseInt(transactionFormData.recurrence_months));
+    } else {
+      if (transactionModal?.id) {
+        handleUpdateTransaction(transactionModal.id, data);
+      } else {
+        handleCreateTransaction(data);
+      }
+    }
+    closeTransactionModal();
+  };
+
+  const handleSettingsSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSaveSettings({
+      initial_balance: parseFloat(settingsFormData.initial_balance),
+      initial_balance_date: settingsFormData.initial_balance_date,
+    });
+  };
+
+  // Filter and sort transactions for the filterable table
+  const [transactionFilters, setTransactionFilters] = useState<{
+    search: string;
+    type: 'all' | 'entrada' | 'saida';
+    category: string;
+    status: 'all' | 'pago' | 'pendente';
+    month: number | 'all';
+  }>({
+    search: '',
+    type: 'all',
+    category: 'all',
+    status: 'all',
+    month: 'all',
+  });
+
+  const filteredTransactions = useMemo(() => {
+    return transactions
+      .filter(t => {
+        if (transactionFilters.search) {
+          const searchLower = transactionFilters.search.toLowerCase();
+          if (!t.description.toLowerCase().includes(searchLower) &&
+              !t.category.toLowerCase().includes(searchLower)) {
+            return false;
+          }
+        }
+        if (transactionFilters.type !== 'all' && t.type !== transactionFilters.type) return false;
+        if (transactionFilters.category !== 'all' && t.category !== transactionFilters.category) return false;
+        if (transactionFilters.status !== 'all') {
+          if (transactionFilters.status === 'pago' && !t.is_paid) return false;
+          if (transactionFilters.status === 'pendente' && t.is_paid) return false;
+        }
+        if (transactionFilters.month !== 'all') {
+          const dueDate = parseISO(t.due_date);
+          if (dueDate.getMonth() !== transactionFilters.month) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => parseISO(b.due_date).getTime() - parseISO(a.due_date).getTime());
+  }, [transactions, transactionFilters]);
 
   return (
     <div className="space-y-6">
@@ -326,14 +417,15 @@ export function Financeiro() {
           <p className="text-xs text-zinc-500 mt-0.5">Fluxo de caixa com carryover mensal</p>
         </div>
         <div className="flex items-center gap-2">
-          <Select
+          <FormField
             label="Ano"
+            type="select"
+            value={selectedYear.toString()}
+            onChange={(v: string) => { setSelectedYear(parseInt(v)); setSelectedMonth(null); }}
             options={Array.from({ length: 5 }, (_, i) => {
               const y = currentYear - 1 + i;
               return { value: y.toString(), label: y.toString() };
             })}
-            value={selectedYear.toString()}
-            onValueChange={(v: string) => { setSelectedYear(parseInt(v)); setSelectedMonth(null); }}
             className="w-36"
           />
           <label className="flex items-center gap-2 text-sm text-zinc-300">
@@ -345,11 +437,11 @@ export function Financeiro() {
             />
             Visão Projetada
           </label>
-          <button onClick={() => setSettingsModal(true)} className="btn-secondary gap-2">
+          <button onClick={() => { setSettingsModal(true); }} className="btn-secondary gap-2">
             <Settings className="w-4 h-4" />
             Saldo Inicial
           </button>
-          <button onClick={() => setTransactionModal({ id: '', description: '', type: 'saida', category: 'Outros', amount: 0, due_date: format(new Date(), 'yyyy-MM-dd'), is_recurring: false, recurrence_group_id: null, is_paid: false, commission_id: null, created_at: '', user_id: '' })} className="btn-primary gap-2">
+          <button onClick={() => openTransactionModal(null)} className="btn-primary gap-2">
             <Plus className="w-4 h-4" />
             Novo Lançamento
           </button>
@@ -532,7 +624,7 @@ export function Financeiro() {
                       <td className="table-cell">
                         <div className="flex items-center gap-1">
                           <button
-                            onClick={() => setTransactionModal(t)}
+                            onClick={() => openTransactionModal(t)}
                             className="p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800"
                             aria-label="Editar"
                           >
@@ -561,30 +653,299 @@ export function Financeiro() {
         </div>
       )}
 
+      {/* All Transactions Table with Filters */}
+      <div className="elevated">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <h2 className="text-sm font-semibold text-zinc-100">Todos os Lançamentos</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <FormField
+              label="Buscar"
+              type="text"
+              placeholder="Descrição ou categoria..."
+              value={transactionFilters.search}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, search: v }))}
+              className="w-64"
+              inputMode="text"
+            />
+            <FormField
+              label="Tipo"
+              type="select"
+              value={transactionFilters.type}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, type: v as 'all' | 'entrada' | 'saida' }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'entrada', label: 'Entradas' },
+                { value: 'saida', label: 'Saídas' },
+              ]}
+              className="w-40"
+            />
+            <FormField
+              label="Categoria"
+              type="select"
+              value={transactionFilters.category}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, category: v }))}
+              options={[
+                { value: 'all', label: 'Todas' },
+                ...TRANSACTION_CATEGORIES.map(c => ({ value: c, label: c })),
+              ]}
+              className="w-44"
+            />
+            <FormField
+              label="Status"
+              type="select"
+              value={transactionFilters.status}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, status: v as 'all' | 'pago' | 'pendente' }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'pago', label: 'Pagos' },
+                { value: 'pendente', label: 'Pendentes' },
+              ]}
+              className="w-40"
+            />
+            <FormField
+              label="Mês"
+              type="select"
+              value={transactionFilters.month}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, month: v === 'all' ? 'all' : parseInt(v) }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                ...Array.from({ length: 12 }, (_, i) => ({
+                  value: i.toString(),
+                  label: format(new Date(selectedYear, i, 1), 'MMM', { locale: ptBR }),
+                })),
+              ]}
+              className="w-36"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm" role="table">
+            <thead>
+              <tr className="border-b border-zinc-800 bg-zinc-900/50 sticky top-0">
+                <th className="table-header w-8"></th>
+                <th className="table-header">Descrição</th>
+                <th className="table-header hidden md:table-cell">Categoria</th>
+                <th className="table-header hidden lg:table-cell">Tipo</th>
+                <th className="table-header text-right tabular-nums">Valor</th>
+                <th className="table-header hidden xl:table-cell">Vencimento</th>
+                <th className="table-header hidden xl:table-cell">Recorrente</th>
+                <th className="table-header w-24">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-zinc-500 text-sm">Nenhum lançamento encontrado</td>
+                </tr>
+              ) : (
+                filteredTransactions.map(t => (
+                  <tr key={t.id} className="border-t border-zinc-800/50 hover:bg-zinc-800/30">
+                    <td className="table-cell">
+                      <button
+                        onClick={() => handleTogglePaid(t)}
+                        className={`w-4 h-4 rounded border-2 transition-colors ${
+                          t.is_paid
+                            ? 'border-emerald-400 bg-emerald-400'
+                            : 'border-zinc-600 hover:border-zinc-500'
+                        }`}
+                        aria-label={t.is_paid ? 'Marcar como pendente' : 'Marcar como pago'}
+                      >
+                        {t.is_paid && <CheckCircle2 className="w-3 h-3 text-zinc-950 mx-auto my-0.5" />}
+                      </button>
+                    </td>
+                    <td className="table-cell font-medium {t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                      {t.description}
+                      {t.commission_id && <Badge className="ml-2">Comissão</Badge>}
+                    </td>
+                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td>
+                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td>
+                    <td className="table-cell text-right tabular-nums font-medium {t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}">
+                      {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
+                      {format(parseISO(t.due_date), 'dd/MM/yyyy', { locale: ptBR })}
+                    </td>
+                    <td className="table-cell hidden xl:table-cell text-center">
+                      {t.is_recurring ? <RotateCcw className="w-4 h-4 text-zinc-500 mx-auto" /> : '—'}
+                    </td>
+                    <td className="table-cell">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openTransactionModal(t)}
+                          className="p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800"
+                          aria-label="Editar"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete({
+                            type: 'transaction',
+                            id: t.id,
+                            name: t.description,
+                            groupId: t.recurrence_group_id || undefined
+                          })}
+                          className="p-1 text-zinc-500 hover:text-rose-400 rounded hover:bg-zinc-800"
+                          aria-label="Excluir"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {filteredTransactions.length > 0 && (
+          <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+            <span>{filteredTransactions.length} lançamento(s) encontrado(s)</span>
+            <span>
+              Total: {' '}
+              <span className="text-emerald-400 font-mono">
+                {filteredTransactions.filter(t => t.type === 'entrada').reduce((sum, t) => sum + t.amount, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
+              </span>
+              {' | '}
+              <span className="text-rose-400 font-mono">
+                {filteredTransactions.filter(t => t.type === 'saida').reduce((sum, t) => sum + t.amount, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+
       {/* Settings Modal */}
       <Modal
         isOpen={settingsModal}
-        onClose={() => setSettingsModal(false)}
+        onClose={() => { setSettingsModal(false); clearSettingsForm(); }}
         title="Configurar Saldo Inicial"
         size="md"
       >
-        <SettingsForm settings={settings} onSubmit={handleSaveSettings} />
+        <form onSubmit={handleSettingsSubmit} className="space-y-4">
+          <FormSection title="Configuração Inicial" description="Defina o saldo de partida para o fluxo de caixa">
+            <FormGrid cols={2}>
+              <FormField
+                label="Saldo Inicial (BRL)"
+                type="number"
+                step="0.01"
+                inputMode="decimal"
+                value={settingsFormData.initial_balance}
+                onChange={(v: string) => updateSettingsField('initial_balance', v)}
+                required
+              />
+              <DatePicker
+                label="Data de Referência"
+                value={settingsFormData.initial_balance_date}
+                onChange={v => updateSettingsField('initial_balance_date', v)}
+                required
+              />
+            </FormGrid>
+            <p className="text-xs text-zinc-500">
+              O saldo inicial será o ponto de partida para o cálculo do carryover mensal.
+              Meses anteriores a esta data terão saldo zero.
+            </p>
+          </FormSection>
+          <FormActions>
+            <button type="button" onClick={() => { setSettingsModal(false); clearSettingsForm(); }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">
+              <Save className="w-3 h-3" />
+              Salvar
+            </button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Transaction Modal */}
       <Modal
-        isOpen={!!transactionModal}
-        onClose={() => setTransactionModal(null)}
+        isOpen={isTransactionModalOpen}
+        onClose={closeTransactionModal}
         title={transactionModal?.id ? 'Editar Lançamento' : 'Novo Lançamento'}
         size="lg"
       >
-        {transactionModal && (
-          <TransactionForm
-            transaction={transactionModal}
-            onSubmit={(data: Partial<FinancialTransaction>) => transactionModal.id ? handleUpdateTransaction(transactionModal.id, data) : handleCreateTransaction(data)}
-            onCreateRecurring={handleCreateRecurring}
-          />
-        )}
+        <form onSubmit={handleTransactionSubmit} className="space-y-4">
+          <FormSection title="Informações Básicas">
+            <FormField
+              label="Descrição"
+              value={transactionFormData.description}
+              onChange={(v: string) => updateTransactionField('description', v)}
+              required
+              placeholder="Ex: Aluguel, Salário, Investimento..."
+            />
+          </FormSection>
+
+          <FormSection title="Detalhes Financeiros">
+            <FormGrid cols={2}>
+              <FormField
+                label="Tipo"
+                type="select"
+                value={transactionFormData.type}
+                onChange={(v: string) => updateTransactionField('type', v as 'entrada' | 'saida')}
+                options={[
+                  { value: 'entrada', label: 'Entrada' },
+                  { value: 'saida', label: 'Saída' },
+                ]}
+                required
+              />
+              <FormField
+                label="Categoria"
+                type="select"
+                value={transactionFormData.category}
+                onChange={(v: string) => updateTransactionField('category', v)}
+                options={TRANSACTION_CATEGORIES.map(c => ({ value: c, label: c }))}
+                required
+              />
+            </FormGrid>
+            <FormGrid cols={2}>
+              <FormField
+                label="Valor (BRL)"
+                type="number"
+                step="0.01"
+                inputMode="decimal"
+                value={transactionFormData.amount}
+                onChange={(v: string) => updateTransactionField('amount', v)}
+                required
+                placeholder="0.00"
+              />
+              <DatePicker
+                label="Data de Vencimento"
+                value={transactionFormData.due_date}
+                onChange={v => updateTransactionField('due_date', v)}
+                required
+              />
+            </FormGrid>
+          </FormSection>
+
+          <FormSection title="Recorrência" description="Lançamentos recorrentes compartilham um ID de grupo, permitindo excluir apenas um mês ou todos os futuros de uma vez">
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input
+                type="checkbox"
+                checked={transactionFormData.is_recurring}
+                onChange={e => updateTransactionField('is_recurring', e.target.checked)}
+                className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
+              />
+              Despesa/Receita Recorrente
+            </label>
+
+            {transactionFormData.is_recurring && !transactionModal?.id && (
+              <FormField
+                label="Repetir por quantos meses?"
+                type="number"
+                inputMode="numeric"
+                value={transactionFormData.recurrence_months}
+                onChange={(v: string) => updateTransactionField('recurrence_months', v)}
+                min="1"
+                max="60"
+              />
+            )}
+          </FormSection>
+
+          <FormActions>
+            <button type="button" onClick={() => { setTransactionModal(null); clearTransactionForm(); }} className="btn-secondary">Cancelar</button>
+            <button type="submit" className="btn-primary">{transactionModal?.id ? 'Salvar' : 'Criar'}</button>
+          </FormActions>
+        </form>
       </Modal>
 
       {/* Confirm Delete Modal */}
@@ -608,128 +969,6 @@ export function Financeiro() {
         )}
       </Modal>
     </div>
-  );
-}
-
-// Settings Form
-function SettingsForm({ settings, onSubmit }: { settings: FinancialSettings | null; onSubmit: (data: { initial_balance: number; initial_balance_date: string }) => void }) {
-  const [form, setForm] = useState({
-    initial_balance: settings?.initial_balance?.toString() || '0',
-    initial_balance_date: settings?.initial_balance_date || format(new Date(), 'yyyy-MM-dd'),
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      initial_balance: parseFloat(form.initial_balance),
-      initial_balance_date: form.initial_balance_date,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Saldo Inicial (BRL)" type="number" step="0.01" value={form.initial_balance} onChange={e => setForm({...form, initial_balance: e.target.value})} required />
-      <DatePicker label="Data de Referência" value={form.initial_balance_date} onChange={v => setForm({...form, initial_balance_date: v})} required />
-      <p className="text-xs text-zinc-500">
-        O saldo inicial será o ponto de partida para o cálculo do carryover mensal.
-        Meses anteriores a esta data terão saldo zero.
-      </p>
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">
-          <Save className="w-3 h-3" />
-          Salvar
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// Transaction Form
-function TransactionForm({ transaction, onSubmit, onCreateRecurring }: {
-  transaction: FinancialTransaction;
-  onSubmit: (data: Partial<FinancialTransaction>) => void;
-  onCreateRecurring: (baseData: Partial<FinancialTransaction>, months: number) => void;
-}) {
-  const [form, setForm] = useState({
-    description: transaction.description || '',
-    type: transaction.type || 'saida',
-    category: transaction.category || 'Outros',
-    amount: transaction.amount?.toString() || '',
-    due_date: transaction.due_date || format(new Date(), 'yyyy-MM-dd'),
-    is_recurring: transaction.is_recurring || false,
-    recurrence_months: '12',
-  });
-  const [showRecurring, setShowRecurring] = useState(transaction.is_recurring || false);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const data = {
-      description: form.description,
-      type: form.type as 'entrada' | 'saida',
-      category: form.category,
-      amount: parseFloat(form.amount),
-      due_date: form.due_date,
-      is_recurring: form.is_recurring,
-    };
-
-    if (form.is_recurring && !transaction.id) {
-      onCreateRecurring(data, parseInt(form.recurrence_months));
-    } else {
-      onSubmit(data);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Input label="Descrição" value={form.description} onChange={e => setForm({...form, description: e.target.value})} required />
-
-      <div className="grid grid-cols-2 gap-4">
-        <Select<FinancialTransaction['type']>
-          label="Tipo"
-          options={[
-            { value: 'entrada', label: 'Entrada' },
-            { value: 'saida', label: 'Saída' },
-          ]}
-          value={form.type}
-          onValueChange={(v: FinancialTransaction['type']) => setForm({...form, type: v})}
-        />
-        <Select<string>
-          label="Categoria"
-          options={TRANSACTION_CATEGORIES.map(c => ({ value: c, label: c }))}
-          value={form.category}
-          onValueChange={(v: string) => setForm({...form, category: v})}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Input label="Valor (BRL)" type="number" step="0.01" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} required />
-        <DatePicker label="Data de Vencimento" value={form.due_date} onChange={v => setForm({...form, due_date: v})} required />
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-zinc-300">
-        <input
-          type="checkbox"
-          checked={form.is_recurring}
-          onChange={e => { setForm({...form, is_recurring: e.target.checked}); setShowRecurring(e.target.checked); }}
-          className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
-        />
-        Despesa/Receita Recorrente
-      </label>
-
-      {showRecurring && !transaction.id && (
-        <Input label="Repetir por quantos meses?" type="number" value={form.recurrence_months} onChange={e => setForm({...form, recurrence_months: e.target.value})} min="1" max="60" />
-      )}
-
-      <p className="text-xs text-zinc-500">
-        Lançamentos recorrentes compartilham um ID de grupo, permitindo excluir apenas um mês ou todos os futuros de uma vez.
-      </p>
-
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
-        <button type="button" onClick={() => {}} className="btn-secondary">Cancelar</button>
-        <button type="submit" className="btn-primary">{transaction.id ? 'Salvar' : 'Criar'}</button>
-      </div>
-    </form>
   );
 }
 
@@ -779,7 +1018,7 @@ function ConfirmDeleteModal({
         </div>
       )}
 
-      <div className="flex justify-end gap-2 pt-2">
+      <FormActions>
         <button onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button
           onClick={() => onConfirm(deleteGroup)}
@@ -787,7 +1026,7 @@ function ConfirmDeleteModal({
         >
           Excluir
         </button>
-      </div>
+      </FormActions>
     </div>
   );
 }

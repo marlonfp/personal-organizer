@@ -18,8 +18,8 @@ interface DatePickerProps {
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
   ({ label, error, value, onChange, placeholder, required, className, disabled, 'aria-label': ariaLabel, ...props }, ref) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [currentMonth, setCurrentMonth] = useState<Date>(value ? parseISO(value) : new Date());
-    const [selectedDate, setSelectedDate] = useState<Date | null>(value ? parseISO(value) : null);
+    const [currentMonth, setCurrentMonth] = useState<Date>(() => value ? parseISO(value) : new Date());
+    const [selectedDate, setSelectedDate] = useState<Date | null>(() => value ? parseISO(value) : null);
     const inputRef = useRef<HTMLInputElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
 
@@ -113,7 +113,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       weeks.push(week);
     }
 
-    const today = new Date();
+    const [today] = useState<Date>(() => new Date());
     const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
 
     return (
