@@ -129,7 +129,7 @@ function useCashflowMatrix(
       initial_balance: initialBalance,
       initial_balance_date: initialBalanceDateStr,
     };
-  }, [transactions, settings, selectedYear, viewProjected]);
+  }, [transactions, settings, selectedYear, viewProjected, isHydrated]);
 }
 
 interface TransactionFormData {
@@ -242,6 +242,56 @@ export function Financeiro() {
 
   const cashflow = useCashflowMatrix(transactions, settings, selectedYear, viewProjected, isHydrated);
 
+  // Hooks that must run before the loading return (Rules of Hooks)
+  const [currentMonthIndex, setCurrentMonthIndex] = useState<number | null>(null);
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
+  const [transactionFilters, setTransactionFilters] = useState<{
+    search: string;
+    type: 'all' | 'entrada' | 'saida';
+    category: string;
+    status: 'all' | 'pago' | 'pendente';
+    month: number | 'all';
+  }>({
+    search: '',
+    type: 'all',
+    category: 'all',
+    status: 'all',
+    month: 'all',
+  });
+
+  // Update current month/year on client mount
+  useEffect(() => {
+    if (!isHydrated) return;
+    const today = new Date();
+    setCurrentMonthIndex(today.getMonth());
+    setCurrentYear(today.getFullYear());
+  }, [isHydrated]);
+
+  const filteredTransactions = useMemo(() => {
+    return transactions
+      .filter(t => {
+        if (transactionFilters.search) {
+          const searchLower = transactionFilters.search.toLowerCase();
+          if (!t.description.toLowerCase().includes(searchLower) &&
+              !t.category.toLowerCase().includes(searchLower)) {
+            return false;
+          }
+        }
+        if (transactionFilters.type !== 'all' && t.type !== transactionFilters.type) return false;
+        if (transactionFilters.category !== 'all' && t.category !== transactionFilters.category) return false;
+        if (transactionFilters.status !== 'all') {
+          if (transactionFilters.status === 'pago' && !t.is_paid) return false;
+          if (transactionFilters.status === 'pendente' && t.is_paid) return false;
+        }
+        if (transactionFilters.month !== 'all') {
+          const dueDate = parseISO(t.due_date);
+          if (dueDate.getMonth() !== transactionFilters.month) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => parseISO(b.due_date).getTime() - parseISO(a.due_date).getTime());
+  }, [transactions, transactionFilters]);
+
   // Settings actions
   const handleSaveSettings = async (data: { initial_balance: number; initial_balance_date: string }) => {
     if (!user) return;
@@ -327,18 +377,8 @@ export function Financeiro() {
     );
   }
 
-  const [currentMonthIndex, setCurrentMonthIndex] = useState<number | null>(null);
-  const [currentYear, setCurrentYear] = useState<number | null>(null);
   const currentMonthData = currentMonthIndex !== null ? cashflow.months[currentMonthIndex] : null;
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
-
-  // Update current month/year on client mount
-  useEffect(() => {
-    if (!isHydrated) return;
-    const today = new Date();
-    setCurrentMonthIndex(today.getMonth());
-    setCurrentYear(today.getFullYear());
-  }, [isHydrated]);
 
   // Handle opening transaction modal with existing data or new
   const openTransactionModal = (transaction?: FinancialTransaction | null) => {
@@ -654,15 +694,15 @@ export function Financeiro() {
                           {t.is_paid && <CheckCircle2 className="w-3 h-3 text-zinc-950 mx-auto my-0.5" />}
                         </button>
                       </td>
-                      <td className="table-cell font-medium {t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                      <td className={`table-cell font-medium ${t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>
                         {t.description}
                         {t.commission_id && <Badge className="ml-2">Comissão</Badge>}
-                      </td>
-                      <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td>
-                      <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td>
-                      <td className="table-cell text-right tabular-nums font-medium {t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}">
+                      </td >
+                      <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td >
+                      <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td >
+                      <td className={`table-cell text-right tabular-nums font-medium ${t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </td>
+                      </td >
                       <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
                         {(() => {
                           const d = parseISO(t.due_date);
@@ -808,15 +848,15 @@ export function Financeiro() {
                         {t.is_paid && <CheckCircle2 className="w-3 h-3 text-zinc-950 mx-auto my-0.5" />}
                       </button>
                     </td>
-                    <td className="table-cell font-medium {t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                    <td className={`table-cell font-medium ${t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>
                       {t.description}
                       {t.commission_id && <Badge className="ml-2">Comissão</Badge>}
-                    </td>
-                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td>
-                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td>
-                    <td className="table-cell text-right tabular-nums font-medium {t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}">
+                    </td >
+                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td >
+                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td >
+                    <td className={`table-cell text-right tabular-nums font-medium ${t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </td>
+                    </td >
                     <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
                       {(() => {
                         const d = parseISO(t.due_date);
@@ -1051,7 +1091,7 @@ function ConfirmDeleteModal({
       <p className="text-xs text-zinc-500">Esta ação não pode ser desfeita.</p>
 
       {showGroupOption && (
-        <div className="space-y-2 p-3 zinc-900/80 rounded-md border border-zinc-700/50">
+        <div className="space-y-2 p-3 bg-zinc-900/80 rounded-md border border-zinc-700/50">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="radio"
