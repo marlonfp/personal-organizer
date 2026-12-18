@@ -23,10 +23,8 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
     const [selectedDate, setSelectedDate] = useState<Date | null>(() => null);
     const inputRef = useRef<HTMLInputElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
-    const [isHydrated, setIsHydrated] = useState(false);
 
     useEffect(() => {
-      setIsHydrated(true);
       if (value) {
         const parsed = parseISO(value);
         setSelectedDate(parsed);
@@ -124,12 +122,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       weeks.push(week);
     }
 
-    const [today, setToday] = useState<Date>(() => new Date('2024-01-01'));
-
-    useEffect(() => {
-      setToday(new Date());
-    }, []);
-
+    const today = new Date(); // Used only in event handlers (client-side)
     const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
 
     return (
@@ -193,7 +186,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
                   {week.map((day, d) => {
                     const isCurrentMonth = isSameMonth(day, currentMonth);
                     const isSelected = selectedDate && isSameDay(day, selectedDate);
-                    const isToday = isHydrated && isSameDay(day, today);
+                    const isToday = isSameDay(day, today);
                     const isDisabled = !isCurrentMonth;
 
                     return (

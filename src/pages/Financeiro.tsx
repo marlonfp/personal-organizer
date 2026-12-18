@@ -48,8 +48,9 @@ function useCashflowMatrix(
 ) {
   return useMemo(() => {
     const initialBalance = settings?.initial_balance || 0;
-    const yearStart = startOfYear(new Date(selectedYear, 0, 1));
-    const yearEnd = endOfYear(new Date(selectedYear, 0, 1));
+    // Use UTC dates to avoid hydration mismatch between server (UTC) and client (local timezone)
+    const yearStart = startOfYear(new Date(Date.UTC(selectedYear, 0, 1)));
+    const yearEnd = endOfYear(new Date(Date.UTC(selectedYear, 0, 1)));
     const initialDate = settings?.initial_balance_date ? parseISO(settings.initial_balance_date) : yearStart;
 
     // Filter transactions for the selected year
@@ -70,7 +71,7 @@ function useCashflowMatrix(
     const initialYear = initialDate.getFullYear();
 
     for (let month = 0; month < 12; month++) {
-      const monthDate = new Date(selectedYear, month, 1);
+      const monthDate = new Date(Date.UTC(selectedYear, month, 1));
       const monthStart = startOfMonth(monthDate);
       const monthEnd = endOfMonth(monthDate);
 
