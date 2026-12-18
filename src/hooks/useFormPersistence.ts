@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 
 interface UseFormPersistenceOptions<T> {
   storageKey: string;
@@ -13,8 +13,11 @@ export function useFormPersistence<T>({
   onRestore,
   debounceMs = 300,
 }: UseFormPersistenceOptions<T>) {
+  // Memoize initialData to prevent new object on each render
+  const memoizedInitialData = useMemo(() => initialData, []);
+
   // Always use initialData for SSR - consistent between server and client
-  const [formData, setFormData] = useState<T>(initialData);
+  const [formData, setFormData] = useState<T>(memoizedInitialData);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
@@ -29,7 +32,7 @@ export function useFormPersistence<T>({
         const stored = sessionStorage.getItem(storageKey);
         if (stored) {
           const parsed = JSON.parse(stored);
-          const merged = { ...initialData, ...parsed };
+          const merged = { ...memoizedInitialData, ...parsed };
           setFormData(merged);
           onRestore?.(merged);
         }
@@ -37,7 +40,7 @@ export function useFormPersistence<T>({
         // Ignore parsing errors
       }
     }
-  }, [storageKey, initialData, onRestore]);
+  }, [storageKey, memoizedInitialData, onRestore]);
 
   const updateField = useCallback(
     (field: keyof T, value: unknown) => {
@@ -81,16 +84,16 @@ export function useFormPersistence<T>({
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(initialData);
-  }, [storageKey, initialData]);
+    setFormData(memoizedInitialData);
+  }, [storageKey, memoizedInitialData]);
 
   const reset = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(initialData);
-  }, [storageKey, initialData]);
+    setFormData(memoizedInitialData);
+  }, [storageKey, memoizedInitialData]);
 
   // Cleanup on unmount
   useEffect(() => {
