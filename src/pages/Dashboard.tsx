@@ -32,13 +32,13 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
   iconColor?: string;
 }) {
   return (
-    <div className="elevated group hover:border-zinc-700/50 transition-colors min-w-0">
+    <div className="elevated group hover:border-zinc-700/50 transition-colors w-full">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           <p className="kpi-label">{label}</p>
           <p className={`kpi-value mt-1 ${color} truncate`}>{value}</p>
           {(trend || trendLabel) && (
-            <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
+            <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1 flex-wrap">
               {trend && <span className="font-medium truncate">{trend}</span>}
               {trendLabel && <span className="truncate">{trendLabel}</span>}
             </p>
@@ -270,7 +270,7 @@ export function Dashboard() {
       </header>
 
       {/* KPIs Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           label="MRR Alvo (Ativos)"
           value={kpis.mrrTarget.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 })}

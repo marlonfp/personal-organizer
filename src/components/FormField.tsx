@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, memo, useCallback } from 'react';
 
 export type FormFieldType = 'text' | 'number' | 'email' | 'url' | 'password' | 'tel' | 'select' | 'textarea';
 
@@ -23,9 +23,10 @@ export interface FormFieldProps {
   rightIcon?: React.ReactNode;
   autoComplete?: string;
   disabled?: boolean;
+  inputMode?: 'numeric' | 'decimal' | 'text' | 'email' | 'url' | 'tel';
 }
 
-const FormField = forwardRef<HTMLElement, FormFieldProps>(
+const FormField = memo(forwardRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, FormFieldProps>(
   (
     {
       label,
@@ -44,6 +45,7 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
       rightIcon,
       autoComplete,
       disabled,
+      inputMode,
       ...props
     },
     ref
@@ -55,12 +57,15 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
     const errorClasses = 'border-rose-500/50 focus:ring-rose-500 focus:border-rose-500/70';
     const defaultClasses = 'border-zinc-700';
 
-    const handleChange = (e: React.ChangeEvent<HTMLElement>) => {
-      const newValue = (e.target as HTMLInputElement).value;
+    const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+      const newValue = e.target.value;
       if (onChange) {
         onChange(newValue);
       }
-    };
+    }, [onChange]);
+
+    // Ensure value is always a string for controlled inputs
+    const inputValue = value === undefined || value === null ? '' : String(value);
 
     const renderInput = () => {
       const inputClasses = `${baseInputClasses} ${error ? errorClasses : defaultClasses} ${className || ''} ${leftIcon ? 'pl-10' : ''} ${rightIcon ? 'pr-10' : ''}`;
@@ -78,7 +83,7 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
               id={fieldId}
               className={inputClasses}
               required={required}
-              value={value}
+              value={inputValue}
               onChange={handleChange}
               disabled={disabled}
               {...props}
@@ -112,7 +117,7 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
               className={`${inputClasses} resize-y min-h-[100px]`}
               placeholder={placeholder}
               required={required}
-              value={value}
+              value={inputValue}
               onChange={handleChange}
               rows={rows}
               disabled={disabled}
@@ -141,10 +146,11 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
             className={inputClasses}
             placeholder={placeholder}
             required={required}
-            value={value}
+            value={inputValue}
             onChange={handleChange}
             autoComplete={autoComplete}
             disabled={disabled}
+            inputMode={inputMode}
             {...props}
           />
           {rightIcon && (
@@ -168,7 +174,7 @@ const FormField = forwardRef<HTMLElement, FormFieldProps>(
       </div>
     );
   }
-);
+));
 
 FormField.displayName = 'FormField';
 

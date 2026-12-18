@@ -368,6 +368,46 @@ export function Financeiro() {
     });
   };
 
+  // Filter and sort transactions for the filterable table
+  const [transactionFilters, setTransactionFilters] = useState<{
+    search: string;
+    type: 'all' | 'entrada' | 'saida';
+    category: string;
+    status: 'all' | 'pago' | 'pendente';
+    month: number | 'all';
+  }>({
+    search: '',
+    type: 'all',
+    category: 'all',
+    status: 'all',
+    month: 'all',
+  });
+
+  const filteredTransactions = useMemo(() => {
+    return transactions
+      .filter(t => {
+        if (transactionFilters.search) {
+          const searchLower = transactionFilters.search.toLowerCase();
+          if (!t.description.toLowerCase().includes(searchLower) &&
+              !t.category.toLowerCase().includes(searchLower)) {
+            return false;
+          }
+        }
+        if (transactionFilters.type !== 'all' && t.type !== transactionFilters.type) return false;
+        if (transactionFilters.category !== 'all' && t.category !== transactionFilters.category) return false;
+        if (transactionFilters.status !== 'all') {
+          if (transactionFilters.status === 'pago' && !t.is_paid) return false;
+          if (transactionFilters.status === 'pendente' && t.is_paid) return false;
+        }
+        if (transactionFilters.month !== 'all') {
+          const dueDate = parseISO(t.due_date);
+          if (dueDate.getMonth() !== transactionFilters.month) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => parseISO(b.due_date).getTime() - parseISO(a.due_date).getTime());
+  }, [transactions, transactionFilters]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -613,6 +653,169 @@ export function Financeiro() {
         </div>
       )}
 
+      {/* All Transactions Table with Filters */}
+      <div className="elevated">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <h2 className="text-sm font-semibold text-zinc-100">Todos os Lançamentos</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <FormField
+              label="Buscar"
+              type="text"
+              placeholder="Descrição ou categoria..."
+              value={transactionFilters.search}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, search: v }))}
+              className="w-64"
+              inputMode="text"
+            />
+            <FormField
+              label="Tipo"
+              type="select"
+              value={transactionFilters.type}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, type: v as 'all' | 'entrada' | 'saida' }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'entrada', label: 'Entradas' },
+                { value: 'saida', label: 'Saídas' },
+              ]}
+              className="w-40"
+            />
+            <FormField
+              label="Categoria"
+              type="select"
+              value={transactionFilters.category}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, category: v }))}
+              options={[
+                { value: 'all', label: 'Todas' },
+                ...TRANSACTION_CATEGORIES.map(c => ({ value: c, label: c })),
+              ]}
+              className="w-44"
+            />
+            <FormField
+              label="Status"
+              type="select"
+              value={transactionFilters.status}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, status: v as 'all' | 'pago' | 'pendente' }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'pago', label: 'Pagos' },
+                { value: 'pendente', label: 'Pendentes' },
+              ]}
+              className="w-40"
+            />
+            <FormField
+              label="Mês"
+              type="select"
+              value={transactionFilters.month}
+              onChange={(v: string) => setTransactionFilters(prev => ({ ...prev, month: v === 'all' ? 'all' : parseInt(v) }))}
+              options={[
+                { value: 'all', label: 'Todos' },
+                ...Array.from({ length: 12 }, (_, i) => ({
+                  value: i.toString(),
+                  label: format(new Date(selectedYear, i, 1), 'MMM', { locale: ptBR }),
+                })),
+              ]}
+              className="w-36"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm" role="table">
+            <thead>
+              <tr className="border-b border-zinc-800 bg-zinc-900/50 sticky top-0">
+                <th className="table-header w-8"></th>
+                <th className="table-header">Descrição</th>
+                <th className="table-header hidden md:table-cell">Categoria</th>
+                <th className="table-header hidden lg:table-cell">Tipo</th>
+                <th className="table-header text-right tabular-nums">Valor</th>
+                <th className="table-header hidden xl:table-cell">Vencimento</th>
+                <th className="table-header hidden xl:table-cell">Recorrente</th>
+                <th className="table-header w-24">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-zinc-500 text-sm">Nenhum lançamento encontrado</td>
+                </tr>
+              ) : (
+                filteredTransactions.map(t => (
+                  <tr key={t.id} className="border-t border-zinc-800/50 hover:bg-zinc-800/30">
+                    <td className="table-cell">
+                      <button
+                        onClick={() => handleTogglePaid(t)}
+                        className={`w-4 h-4 rounded border-2 transition-colors ${
+                          t.is_paid
+                            ? 'border-emerald-400 bg-emerald-400'
+                            : 'border-zinc-600 hover:border-zinc-500'
+                        }`}
+                        aria-label={t.is_paid ? 'Marcar como pendente' : 'Marcar como pago'}
+                      >
+                        {t.is_paid && <CheckCircle2 className="w-3 h-3 text-zinc-950 mx-auto my-0.5" />}
+                      </button>
+                    </td>
+                    <td className="table-cell font-medium {t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                      {t.description}
+                      {t.commission_id && <Badge className="ml-2">Comissão</Badge>}
+                    </td>
+                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td>
+                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td>
+                    <td className="table-cell text-right tabular-nums font-medium {t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}">
+                      {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
+                      {format(parseISO(t.due_date), 'dd/MM/yyyy', { locale: ptBR })}
+                    </td>
+                    <td className="table-cell hidden xl:table-cell text-center">
+                      {t.is_recurring ? <RotateCcw className="w-4 h-4 text-zinc-500 mx-auto" /> : '—'}
+                    </td>
+                    <td className="table-cell">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openTransactionModal(t)}
+                          className="p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800"
+                          aria-label="Editar"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete({
+                            type: 'transaction',
+                            id: t.id,
+                            name: t.description,
+                            groupId: t.recurrence_group_id || undefined
+                          })}
+                          className="p-1 text-zinc-500 hover:text-rose-400 rounded hover:bg-zinc-800"
+                          aria-label="Excluir"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {filteredTransactions.length > 0 && (
+          <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+            <span>{filteredTransactions.length} lançamento(s) encontrado(s)</span>
+            <span>
+              Total: {' '}
+              <span className="text-emerald-400 font-mono">
+                {filteredTransactions.filter(t => t.type === 'entrada').reduce((sum, t) => sum + t.amount, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
+              </span>
+              {' | '}
+              <span className="text-rose-400 font-mono">
+                {filteredTransactions.filter(t => t.type === 'saida').reduce((sum, t) => sum + t.amount, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+
       {/* Settings Modal */}
       <Modal
         isOpen={settingsModal}
@@ -627,6 +830,7 @@ export function Financeiro() {
                 label="Saldo Inicial (BRL)"
                 type="number"
                 step="0.01"
+                inputMode="decimal"
                 value={settingsFormData.initial_balance}
                 onChange={(v: string) => updateSettingsField('initial_balance', v)}
                 required
@@ -698,6 +902,7 @@ export function Financeiro() {
                 label="Valor (BRL)"
                 type="number"
                 step="0.01"
+                inputMode="decimal"
                 value={transactionFormData.amount}
                 onChange={(v: string) => updateTransactionField('amount', v)}
                 required
@@ -727,6 +932,7 @@ export function Financeiro() {
               <FormField
                 label="Repetir por quantos meses?"
                 type="number"
+                inputMode="numeric"
                 value={transactionFormData.recurrence_months}
                 onChange={(v: string) => updateTransactionField('recurrence_months', v)}
                 min="1"
