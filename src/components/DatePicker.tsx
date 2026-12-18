@@ -113,7 +113,14 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
       weeks.push(week);
     }
 
-    const [today] = useState<Date>(() => new Date());
+    const [today, setToday] = useState<Date>(() => new Date());
+    const [isHydrated, setIsHydrated] = useState(false);
+
+    useEffect(() => {
+      setToday(new Date());
+      setIsHydrated(true);
+    }, []);
+
     const monthYear = format(currentMonth, 'MMMM yyyy', { locale: ptBR });
 
     return (
@@ -177,7 +184,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
                   {week.map((day, d) => {
                     const isCurrentMonth = isSameMonth(day, currentMonth);
                     const isSelected = selectedDate && isSameDay(day, selectedDate);
-                    const isToday = isSameDay(day, today);
+                    const isToday = isHydrated && isSameDay(day, today);
                     const isDisabled = !isCurrentMonth;
 
                     return (
@@ -215,8 +222,9 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedDate(today);
-                  const formatted = format(today, 'yyyy-MM-dd');
+                  const now = new Date();
+                  setSelectedDate(now);
+                  const formatted = format(now, 'yyyy-MM-dd');
                   onChange?.(formatted);
                   setIsOpen(false);
                 }}
