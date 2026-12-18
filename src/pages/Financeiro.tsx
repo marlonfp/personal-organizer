@@ -165,15 +165,15 @@ export function Financeiro() {
     reset: resetTransactionForm,
   } = useFormPersistence<TransactionFormData>({
     storageKey: transactionStorageKey,
-    initialData: {
+    initialData: () => ({
       description: '',
-      type: 'saida',
+      type: 'saida' as const,
       category: 'Outros',
       amount: '',
       due_date: format(new Date(), 'yyyy-MM-dd'),
       is_recurring: false,
       recurrence_months: '12',
-    },
+    }),
   });
 
   const settingsStorageKey = createFormStorageKey('financeiro', 'settings');
@@ -183,10 +183,10 @@ export function Financeiro() {
     clear: clearSettingsForm,
   } = useFormPersistence<SettingsFormData>({
     storageKey: settingsStorageKey,
-    initialData: {
+    initialData: () => ({
       initial_balance: '0',
       initial_balance_date: format(new Date(), 'yyyy-MM-dd'),
-    },
+    }),
   });
 
   useEffect(() => {
