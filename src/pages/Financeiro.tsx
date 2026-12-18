@@ -48,11 +48,11 @@ function useCashflowMatrix(
 ) {
   return useMemo(() => {
     const initialBalance = settings?.initial_balance || 0;
-    const initialDate = settings?.initial_balance_date ? parseISO(settings.initial_balance_date) : startOfYear(new Date(selectedYear, 0, 1));
-
-    // Filter transactions for the selected year
     const yearStart = startOfYear(new Date(selectedYear, 0, 1));
     const yearEnd = endOfYear(new Date(selectedYear, 0, 1));
+    const initialDate = settings?.initial_balance_date ? parseISO(settings.initial_balance_date) : yearStart;
+
+    // Filter transactions for the selected year
 
     const relevantTransactions = transactions.filter(t => {
       const dueDate = parseISO(t.due_date);
