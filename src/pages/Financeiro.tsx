@@ -147,7 +147,7 @@ export function Financeiro() {
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<FinancialSettings | null>(null);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
-  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(2024);
   const [viewProjected, setViewProjected] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [transactionModal, setTransactionModal] = useState<FinancialTransaction | null>(null);
@@ -194,11 +194,13 @@ export function Financeiro() {
     loadData();
   }, [user]);
 
-  // Update form initial dates on client mount
+  // Set correct year and update form initial dates on client mount
   useEffect(() => {
-    const today = format(new Date(), 'yyyy-MM-dd');
-    updateTransactionField('due_date', today);
-    updateSettingsField('initial_balance_date', today);
+    const today = new Date();
+    setSelectedYear(today.getFullYear());
+    const todayStr = format(today, 'yyyy-MM-dd');
+    updateTransactionField('due_date', todayStr);
+    updateSettingsField('initial_balance_date', todayStr);
   }, []);
 
   const loadData = async () => {
@@ -306,10 +308,17 @@ export function Financeiro() {
     );
   }
 
-  const [currentMonthIndex] = useState(() => new Date().getMonth());
-  const [currentYear] = useState(() => new Date().getFullYear());
+  const [currentMonthIndex, setCurrentMonthIndex] = useState(0);
+  const [currentYear, setCurrentYear] = useState(2024);
   const currentMonthData = cashflow.months[currentMonthIndex];
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
+
+  // Update current month/year on client mount
+  useEffect(() => {
+    const today = new Date();
+    setCurrentMonthIndex(today.getMonth());
+    setCurrentYear(today.getFullYear());
+  }, []);
 
   // Handle opening transaction modal with existing data or new
   const openTransactionModal = (transaction?: FinancialTransaction | null) => {
