@@ -181,8 +181,9 @@ export function Financeiro() {
   const [isHydrated, setIsHydrated] = useState(false);
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(new Set());
 
-  // Persistence hooks
-  const transactionStorageKey = createFormStorageKey('financeiro', 'transaction');
+  // Stable storage keys to prevent useFormPersistence internal hooks from recreating
+  const transactionStorageKey = useMemo(() => createFormStorageKey('financeiro', 'transaction'), []);
+  const settingsStorageKey = useMemo(() => createFormStorageKey('financeiro', 'settings'), []);
   const {
     formData: transactionFormData,
     updateField: updateTransactionField,
@@ -193,7 +194,6 @@ export function Financeiro() {
     initialData: TRANSACTION_INITIAL_DATA,
   });
 
-  const settingsStorageKey = createFormStorageKey('financeiro', 'settings');
   const {
     formData: settingsFormData,
     updateField: updateSettingsField,
