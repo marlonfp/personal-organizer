@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { FinancialSettings, FinancialTransaction, CashflowMonth } from '../types';
@@ -399,7 +399,7 @@ export function Financeiro() {
   const projectedMonthData = cashflow.months.find((_, i) => i === cashflow.months.length - 1);
 
   // Handle opening transaction modal with existing data or new
-  const openTransactionModal = (transaction?: FinancialTransaction | null) => {
+  const openTransactionModal = useCallback((transaction?: FinancialTransaction | null) => {
     if (transaction) {
       // Editing existing transaction - reset form and populate
       resetTransactionForm();
@@ -423,13 +423,13 @@ export function Financeiro() {
     }
     setTransactionModal(transaction || null);
     setIsTransactionModalOpen(true);
-  };
+  }, [resetTransactionForm, updateTransactionField, clearTransactionForm]);
 
-  const closeTransactionModal = () => {
+  const closeTransactionModal = useCallback(() => {
     setTransactionModal(null);
     setIsTransactionModalOpen(false);
     clearTransactionForm();
-  };
+  }, [clearTransactionForm]);
 
   const handleTransactionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
