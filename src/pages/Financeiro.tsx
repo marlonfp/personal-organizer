@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { FinancialSettings, FinancialTransaction, CashflowMonth } from '../types';
@@ -12,7 +12,6 @@ import { DatePicker } from '../components/DatePicker';
 import { Modal } from '../components/Modal';
 import { FormField } from '../components/FormField';
 import { FormSection, FormGrid, FormActions } from '../components/FormSection';
-import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
 import { formatDateYMD, formatDateDMY, formatDateDM, formatMonthYear, formatMonthShortYear } from '../utils/dateUtils';
 
 const TRANSACTION_CATEGORIES = [
@@ -181,27 +180,79 @@ export function Financeiro() {
   const [isHydrated, setIsHydrated] = useState(false);
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(new Set());
 
-  // Stable storage keys to prevent useFormPersistence internal hooks from recreating
-  const transactionStorageKey = useMemo(() => createFormStorageKey('financeiro', 'transaction'), []);
-  const settingsStorageKey = useMemo(() => createFormStorageKey('financeiro', 'settings'), []);
-  const {
-    formData: transactionFormData,
-    updateField: updateTransactionField,
-    clear: clearTransactionForm,
-    reset: resetTransactionForm,
-  } = useFormPersistence<TransactionFormData>({
-    storageKey: transactionStorageKey,
-    initialData: TRANSACTION_INITIAL_DATA,
-  });
+  // Inline form persistence state - avoids custom hook hook-order issues
+  const [transactionFormData, setTransactionFormData] = useState<TransactionFormData>(TRANSACTION_INITIAL_DATA);
+  const [settingsFormData, setSettingsFormData] = useState<SettingsFormData>(SETTINGS_INITIAL_DATA);
 
-  const {
-    formData: settingsFormData,
-    updateField: updateSettingsField,
-    clear: clearSettingsForm,
-  } = useFormPersistence<SettingsFormData>({
-    storageKey: settingsStorageKey,
-    initialData: SETTINGS_INITIAL_DATA,
-  });
+  const transactionStorageKey = 'form:financeiro:transaction';
+  const settingsStorageKey = 'form:financeiro:settings';
+  const debounceRefs = useRef({ transaction: null as ReturnType<typeof setTimeout> | null, settings: null as ReturnType<typeof setTimeout> | null });
+  const initializedRef = useRef({ transaction: false, settings: false });
+
+  // Restore from sessionStorage after hydration
+  useEffect(() => {
+    if (initializedRef.current.transaction) return;
+    initializedRef.current.transaction = true;
+    try {
+      const stored = sessionStorage.getItem(transactionStorageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setTransactionFormData(prev => ({ ...prev, ...parsed }));
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (initializedRef.current.settings) return;
+    initializedRef.current.settings = true;
+    try {
+      const stored = sessionStorage.getItem(settingsStorageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setSettingsFormData(prev => ({ ...prev, ...parsed }));
+      }
+    } catch {}
+  }, []);
+
+  const updateTransactionField = useCallback((field: keyof TransactionFormData, value: unknown) => {
+    setTransactionFormData(prev => {
+      const next = { ...prev, [field]: value };
+      if (debounceRefs.current.transaction) clearTimeout(debounceRefs.current.transaction);
+      debounceRefs.current.transaction = setTimeout(() => {
+        sessionStorage.setItem(transactionStorageKey, JSON.stringify(next));
+      }, 300);
+      return next;
+    });
+  }, []);
+
+  const updateSettingsField = useCallback((field: keyof SettingsFormData, value: unknown) => {
+    setSettingsFormData(prev => {
+      const next = { ...prev, [field]: value };
+      if (debounceRefs.current.settings) clearTimeout(debounceRefs.current.settings);
+      debounceRefs.current.settings = setTimeout(() => {
+        sessionStorage.setItem(settingsStorageKey, JSON.stringify(next));
+      }, 300);
+      return next;
+    });
+  }, []);
+
+  const clearTransactionForm = useCallback(() => {
+    if (debounceRefs.current.transaction) clearTimeout(debounceRefs.current.transaction);
+    sessionStorage.removeItem(transactionStorageKey);
+    setTransactionFormData(TRANSACTION_INITIAL_DATA);
+  }, []);
+
+  const clearSettingsForm = useCallback(() => {
+    if (debounceRefs.current.settings) clearTimeout(debounceRefs.current.settings);
+    sessionStorage.removeItem(settingsStorageKey);
+    setSettingsFormData(SETTINGS_INITIAL_DATA);
+  }, []);
+
+  const resetTransactionForm = useCallback(() => {
+    if (debounceRefs.current.transaction) clearTimeout(debounceRefs.current.transaction);
+    sessionStorage.removeItem(transactionStorageKey);
+    setTransactionFormData(TRANSACTION_INITIAL_DATA);
+  }, []);
 
   useEffect(() => {
     setIsHydrated(true);
