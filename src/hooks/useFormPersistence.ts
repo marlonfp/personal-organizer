@@ -15,10 +15,21 @@ export function useFormPersistence<T>({
 }: UseFormPersistenceOptions<T>) {
   // Always use initialData for SSR - consistent between server and client
   // NEVER read from sessionStorage during initial render to avoid hydration mismatch
-  const [formData, setFormData] = useState<T>(initialData);
+  const [formData, setFormData] = useState<T>(() => initialData);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
+  const initialDataRef = useRef(initialData);
+  const onRestoreRef = useRef(onRestore);
+
+  // Keep refs updated without triggering effect re-runs
+  useEffect(() => {
+    initialDataRef.current = initialData;
+  }, [initialData]);
+
+  useEffect(() => {
+    onRestoreRef.current = onRestore;
+  }, [onRestore]);
 
   // Restore from sessionStorage AFTER hydration (client-only)
   useEffect(() => {
@@ -31,15 +42,15 @@ export function useFormPersistence<T>({
         const stored = sessionStorage.getItem(storageKey);
         if (stored) {
           const parsed = JSON.parse(stored);
-          const merged = { ...initialData, ...parsed };
+          const merged = { ...initialDataRef.current, ...parsed };
           setFormData(merged);
-          onRestore?.(merged);
+          onRestoreRef.current?.(merged);
         }
       } catch {
         // Ignore parsing errors
       }
     }
-  }, [storageKey, initialData, onRestore]);
+  }, [storageKey]);
 
   const updateField = useCallback(
     (field: keyof T, value: unknown) => {
@@ -83,16 +94,16 @@ export function useFormPersistence<T>({
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(initialData);
-  }, [storageKey, initialData]);
+    setFormData(initialDataRef.current);
+  }, [storageKey]);
 
   const reset = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(storageKey);
     }
-    setFormData(initialData);
-  }, [storageKey, initialData]);
+    setFormData(initialDataRef.current);
+  }, [storageKey]);
 
   // Cleanup on unmount
   useEffect(() => {
