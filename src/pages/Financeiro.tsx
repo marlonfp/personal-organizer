@@ -179,6 +179,7 @@ export function Financeiro() {
   const [confirmDelete, setConfirmDelete] = useState<{ type: string; id: string; name: string; groupId?: string } | null>(null);
   const [recurrenceGroupDelete, setRecurrenceGroupDelete] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(new Set());
 
   // Persistence hooks
   const transactionStorageKey = createFormStorageKey('financeiro', 'transaction');
@@ -328,6 +329,22 @@ export function Financeiro() {
     loadData();
     setConfirmDelete(null);
     setRecurrenceGroupDelete(null);
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedTransactionIds.size === 0) return;
+    if (!user) return;
+
+    const ids = Array.from(selectedTransactionIds);
+    const { error } = await supabase
+      .from('financial_transactions')
+      .delete()
+      .in('id', ids);
+
+    if (!error) {
+      loadData();
+      setSelectedTransactionIds(new Set());
+    }
   };
 
   const handleTogglePaid = async (transaction: FinancialTransaction) => {
@@ -777,7 +794,21 @@ export function Financeiro() {
           <table className="w-full text-left text-sm" role="table">
             <thead>
               <tr className="border-b border-zinc-800 bg-zinc-900/50 sticky top-0">
-                <th className="table-header w-8"></th>
+                <th className="table-header w-12 text-center">
+                  <input
+                    type="checkbox"
+                    checked={selectedTransactionIds.size === filteredTransactions.length && filteredTransactions.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedTransactionIds(new Set(filteredTransactions.map(t => t.id)));
+                      } else {
+                        setSelectedTransactionIds(new Set());
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-zinc-600 text-zinc-100 focus:ring-zinc-500 bg-zinc-900 cursor-pointer"
+                    aria-label="Selecionar todos"
+                  />
+                </th>
                 <th className="table-header">Descrição</th>
                 <th className="table-header hidden md:table-cell">Categoria</th>
                 <th className="table-header hidden lg:table-cell">Tipo</th>
@@ -790,11 +821,31 @@ export function Financeiro() {
             <tbody>
               {filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-zinc-500 text-sm">Nenhum lançamento encontrado</td>
+                  <td colSpan={9} className="py-8 text-center text-zinc-500 text-sm">Nenhum lançamento encontrado</td>
                 </tr>
               ) : (
                 filteredTransactions.map(t => (
                   <tr key={t.id} className="border-t border-zinc-800/50 hover:bg-zinc-800/30">
+                    <td className="table-cell text-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedTransactionIds.has(t.id)}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setSelectedTransactionIds(prev => {
+                            const next = new Set(prev);
+                            if (e.target.checked) {
+                              next.add(t.id);
+                            } else {
+                              next.delete(t.id);
+                            }
+                            return next;
+                          });
+                        }}
+                        className="w-4 h-4 rounded border-zinc-600 text-zinc-100 focus:ring-zinc-500 bg-zinc-900 cursor-pointer"
+                        aria-label={`Selecionar ${t.description}`}
+                      />
+                    </td>
                     <td className="table-cell">
                       <button
                         onClick={() => handleTogglePaid(t)}
@@ -811,12 +862,12 @@ export function Financeiro() {
                     <td className={`table-cell font-medium ${t.is_paid ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>
                       {t.description}
                       {t.commission_id && <Badge className="ml-2">Comissão</Badge>}
-                    </td >
-                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td >
-                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td >
+                    </td>
+                    <td className="table-cell hidden md:table-cell text-zinc-400">{t.category}</td>
+                    <td className="table-cell hidden lg:table-cell"><Badge>{t.type}</Badge></td>
                     <td className={`table-cell text-right tabular-nums font-medium ${t.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {t.type === 'entrada' ? '+' : '-'}{t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </td >
+                    </td>
                     <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
                       {(() => {
                         const d = parseISO(t.due_date);
@@ -869,6 +920,19 @@ export function Financeiro() {
                 {filteredTransactions.filter(t => t.type === 'saida').reduce((sum, t) => sum + t.amount, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
               </span>
             </span>
+          </div>
+        )}
+
+        {selectedTransactionIds.size > 0 && (
+          <div className="mt-4 flex justify-end">
+            <button
+              onClick={handleDeleteSelected}
+              className="btn-primary bg-rose-500 text-white hover:bg-rose-600 gap-2"
+              disabled={selectedTransactionIds.size === 0}
+            >
+              <Trash2 className="w-4 h-4" />
+              Excluir {selectedTransactionIds.size} selecionado(s)
+            </button>
           </div>
         )}
       </div>
