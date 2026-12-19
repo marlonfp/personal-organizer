@@ -1052,7 +1052,7 @@ export function Financeiro() {
             {transactionFormData.is_recurring && !transactionModal?.id && (
               <FormField
                 label="Repetir por quantos meses?"
-                type="number"
+                type="text"
                 inputMode="numeric"
                 value={transactionFormData.recurrence_months}
                 onChange={(v: string) => updateTransactionField('recurrence_months', v)}
