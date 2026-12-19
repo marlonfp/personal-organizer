@@ -294,17 +294,17 @@ export function Financeiro() {
   }, [transactions, transactionFilters]);
 
   // Settings actions
-  const handleSaveSettings = async (data: { initial_balance: number; initial_balance_date: string }) => {
+  const handleSaveSettings = useCallback(async (data: { initial_balance: number; initial_balance_date: string }) => {
     if (!user) return;
     const { error } = await supabase.from('financial_settings').upsert({
       user_id: user.id,
       ...data,
     } as any);
     if (!error) { loadData(); setSettingsModal(false); clearSettingsForm(); }
-  };
+  }, [user, loadData]);
 
   // Transaction actions
-  const handleCreateTransaction = async (data: Partial<FinancialTransaction>) => {
+  const handleCreateTransaction = useCallback(async (data: Partial<FinancialTransaction>) => {
     if (!user) return;
     const { error } = await supabase.from('financial_transactions').insert({
       ...data,
@@ -312,14 +312,14 @@ export function Financeiro() {
       is_paid: false,
     } as any);
     if (!error) { loadData(); setTransactionModal(null); clearTransactionForm(); }
-  };
+  }, [user, loadData]);
 
-  const handleUpdateTransaction = async (id: string, data: Partial<FinancialTransaction>) => {
+  const handleUpdateTransaction = useCallback(async (id: string, data: Partial<FinancialTransaction>) => {
     const { error } = await supabase.from('financial_transactions').update(data).eq('id', id);
     if (!error) loadData();
-  };
+  }, [loadData]);
 
-  const handleDeleteTransaction = async (id: string, groupId?: string) => {
+  const handleDeleteTransaction = useCallback(async (id: string, groupId?: string) => {
     if (groupId && recurrenceGroupDelete) {
       // Delete all future in group
       await supabase.from('financial_transactions').delete().eq('recurrence_group_id', groupId).gte('due_date', transactions.find(t => t.id === id)?.due_date || '');
@@ -329,9 +329,9 @@ export function Financeiro() {
     loadData();
     setConfirmDelete(null);
     setRecurrenceGroupDelete(null);
-  };
+  }, [transactions, recurrenceGroupDelete, loadData]);
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = useCallback(async () => {
     if (selectedTransactionIds.size === 0) return;
     if (!user) return;
 
@@ -345,14 +345,14 @@ export function Financeiro() {
       loadData();
       setSelectedTransactionIds(new Set());
     }
-  };
+  }, [selectedTransactionIds, user, loadData]);
 
-  const handleTogglePaid = async (transaction: FinancialTransaction) => {
+  const handleTogglePaid = useCallback(async (transaction: FinancialTransaction) => {
     await supabase.from('financial_transactions').update({ is_paid: !transaction.is_paid }).eq('id', transaction.id);
     loadData();
-  };
+  }, [loadData]);
 
-  const handleCreateRecurring = async (baseData: Partial<FinancialTransaction>, months: number) => {
+  const handleCreateRecurring = useCallback(async (baseData: Partial<FinancialTransaction>, months: number) => {
     if (!user) return;
     const groupId = crypto.randomUUID();
     const startDate = parseISO(baseData.due_date || '');
@@ -371,7 +371,7 @@ export function Financeiro() {
 
     const { error } = await supabase.from('financial_transactions').insert(inserts as any);
     if (!error) { loadData(); setTransactionModal(null); clearTransactionForm(); }
-  };
+  }, [user, loadData]);
 
   const monthlyTransactions = useMemo(() => {
     if (selectedMonth === null || selectedYear === null) return [];
@@ -431,7 +431,7 @@ export function Financeiro() {
     clearTransactionForm();
   }, [clearTransactionForm]);
 
-  const handleTransactionSubmit = (e: React.FormEvent) => {
+  const handleTransactionSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     const data = {
       description: transactionFormData.description,
@@ -452,15 +452,15 @@ export function Financeiro() {
       }
     }
     closeTransactionModal();
-  };
+  }, [transactionFormData, transactionModal, handleCreateRecurring, handleUpdateTransaction, handleCreateTransaction, closeTransactionModal]);
 
-  const handleSettingsSubmit = (e: React.FormEvent) => {
+  const handleSettingsSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     handleSaveSettings({
       initial_balance: parseFloat(settingsFormData.initial_balance),
       initial_balance_date: settingsFormData.initial_balance_date,
     });
-  };
+  }, [settingsFormData, handleSaveSettings]);
 
   return (
     <div className="space-y-6">
