@@ -1021,7 +1021,7 @@ export function Financeiro() {
             <FormGrid cols={2}>
               <FormField
                 label="Valor (BRL)"
-                type="number"
+                type="text"
                 step="0.01"
                 inputMode="decimal"
                 value={transactionFormData.amount}
