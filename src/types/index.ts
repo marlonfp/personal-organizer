@@ -98,6 +98,7 @@ export interface FinancialTransaction {
   due_date: string;
   is_recurring: boolean;
   recurrence_group_id: string | null;
+  recurrence_months: number | null;
   is_paid: boolean;
   commission_id: string | null;
   created_at: string;

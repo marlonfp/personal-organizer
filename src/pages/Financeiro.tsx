@@ -364,6 +364,7 @@ export function Financeiro() {
         user_id: user.id,
         is_paid: false,
         recurrence_group_id: groupId,
+        recurrence_months: months,
         due_date: formatDateYMD(dueDate),
       };
     });
@@ -935,6 +936,109 @@ export function Financeiro() {
             </button>
           </div>
         )}
+
+        {/* Recurring Transactions Projection */}
+        <div className="elevated">
+          <h2 className="text-sm font-semibold text-zinc-100 mb-4">Projeção de Recorrentes</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm" role="table">
+              <thead>
+                <tr className="border-b border-zinc-800 bg-zinc-900/50 sticky top-0">
+                  <th className="table-header w-48 font-medium text-zinc-100">Descrição</th>
+                  <th className="table-header hidden md:table-cell">Categoria</th>
+                  <th className="table-header hidden lg:table-cell">Tipo</th>
+                  <th className="table-header text-right tabular-nums">Valor</th>
+                  <th className="table-header hidden xl:table-cell">Grupo</th>
+                  {cashflow.months.map((m, i) => (
+                    <th
+                      key={i}
+                      className={`table-header text-right tabular-nums cursor-pointer hover:bg-zinc-800/50 transition-colors text-zinc-400`}
+                      style={{ minWidth: '100px' }}
+                    >
+                      {(() => {
+                        const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+                        return months[m.month];
+                      })()}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  // Group recurring transactions by recurrence_group_id
+                  const recurringGroups = new Map<string, FinancialTransaction[]>();
+                  transactions
+                    .filter(t => t.is_recurring && t.recurrence_group_id)
+                    .forEach(t => {
+                      const key = t.recurrence_group_id!;
+                      if (!recurringGroups.has(key)) recurringGroups.set(key, []);
+                      recurringGroups.get(key)!.push(t);
+                    });
+
+                  return Array.from(recurringGroups.entries()).map(([groupId, groupTransactions]) => {
+                    const firstTx = groupTransactions[0];
+                    const months = firstTx.recurrence_months || 12;
+                    const startDate = parseISO(firstTx.due_date);
+                    const startMonth = startDate.getMonth();
+                    const startYear = startDate.getFullYear();
+
+                    return (
+                      <tr key={groupId} className="border-t border-zinc-800/50 hover:bg-zinc-800/30">
+                        <td className="table-cell font-medium text-zinc-100">{firstTx.description}</td>
+                        <td className="table-cell hidden md:table-cell text-zinc-400">{firstTx.category}</td>
+                        <td className="table-cell hidden lg:table-cell"><Badge>{firstTx.type}</Badge></td>
+                        <td className="table-cell text-right tabular-nums font-medium {firstTx.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}">
+                          {firstTx.type === 'entrada' ? '+' : '-'}{firstTx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="table-cell hidden xl:table-cell text-zinc-500 font-mono text-xs">{groupId.slice(0, 8)}...</td>
+                        {cashflow.months.map((m, i) => {
+                          // Check if this month should have a recurring transaction
+                          const monthDiff = (m.year - startYear) * 12 + (m.month - startMonth);
+                          const hasTransaction = monthDiff >= 0 && monthDiff < months && m.year === startYear;
+
+                          // Check if there's an actual transaction for this month in the group
+                          const existingTx = groupTransactions.find(t => {
+                            const dueDate = parseISO(t.due_date);
+                            return dueDate.getMonth() === m.month && dueDate.getFullYear() === m.year;
+                          });
+
+                          if (!hasTransaction) {
+                            return <td key={i} className="table-cell text-right tabular-nums text-zinc-700">—</td>;
+                          }
+
+                          return (
+                            <td key={i} className={`table-cell text-right tabular-nums font-medium ${firstTx.type === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {existingTx
+                                ? (existingTx.is_paid
+                                    ? `✓ ${firstTx.type === 'entrada' ? '+' : '-'}${firstTx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+                                    : firstTx.type === 'entrada' ? '+' : '-' + firstTx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 }))
+                                : (firstTx.type === 'entrada' ? '+' : '-' + firstTx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 }))}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  });
+                })()}
+                {(() => {
+                  const recurringGroups = new Map<string, FinancialTransaction[]>();
+                  transactions
+                    .filter(t => t.is_recurring && t.recurrence_group_id)
+                    .forEach(t => {
+                      const key = t.recurrence_group_id!;
+                      if (!recurringGroups.has(key)) recurringGroups.set(key, []);
+                      recurringGroups.get(key)!.push(t);
+                    });
+                  return recurringGroups.size === 0 ? (
+                    <tr>
+                      <td colSpan={6 + cashflow.months.length} className="py-8 text-center text-zinc-500 text-sm">Nenhum lançamento recorrente encontrado</td>
+                    </tr>
+                  ) : null;
+                })()}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* Settings Modal */}
