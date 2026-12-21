@@ -9,7 +9,7 @@ import {
   FileText, Send, XCircle,
   User, Mail, Phone, Link
 } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
   DndContext,
@@ -118,6 +118,15 @@ const LAUNCH_TO_FINANCE_INITIAL_DATA: LaunchToFinanceFormData = {
   due_date: '',
   category: 'Comissão Drakkar',
 };
+
+function formatCommissionDate(value: string | null | undefined, pattern = 'dd/MM/yyyy') {
+  const date = value && parseISO(value);
+  return date && isValid(date) ? format(date, pattern, { locale: ptBR }) : 'Sem data';
+}
+
+function commissionMonth(value: string | null | undefined) {
+  return value && isValid(parseISO(value)) ? value.slice(0, 7) : '';
+}
 
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
@@ -542,7 +551,7 @@ export function DrakkarCRM() {
 
   // Commission totals by currency and month
   const commissionTotals = commissions.reduce((acc, c) => {
-    const month = c.expected_payment_date.slice(0, 7); // YYYY-MM
+    const month = commissionMonth(c.expected_payment_date); // YYYY-MM
     const key = `${c.currency}-${month}`;
     if (!acc[key]) acc[key] = { currency: c.currency, month, prevista: 0, faturada: 0, paga: 0 };
     acc[key][c.status] += c.commission_amount;
@@ -552,7 +561,7 @@ export function DrakkarCRM() {
   const filteredCommissions = commissions.filter(c => {
     if (commissionFilters.currency && c.currency !== commissionFilters.currency) return false;
     if (commissionFilters.status && c.status !== commissionFilters.status) return false;
-    if (commissionFilters.month && !c.expected_payment_date.startsWith(commissionFilters.month)) return false;
+    if (commissionFilters.month && commissionMonth(c.expected_payment_date) !== commissionFilters.month) return false;
     return true;
   });
 
@@ -710,7 +719,7 @@ export function DrakkarCRM() {
                 .map((totals, i) => (
                   <tr key={i} className="border-t border-zinc-800/50 hover:bg-zinc-800/30">
                     <td className="table-cell font-medium">{totals.currency}</td>
-                    <td className="table-cell text-zinc-400">{format(parseISO(totals.month + '-01'), 'MMM/yyyy', { locale: ptBR })}</td>
+                    <td className="table-cell text-zinc-400">{formatCommissionDate(totals.month, 'MMM/yyyy')}</td>
                     <td className="table-cell text-right text-amber-400 tabular-nums">{totals.prevista.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                     <td className="table-cell text-right text-blue-400 tabular-nums">{totals.faturada.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                     <td className="table-cell text-right text-emerald-400 tabular-nums">{totals.paga.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
@@ -746,10 +755,10 @@ export function DrakkarCRM() {
             onChange={(v: string) => setCommissionFilters({ ...commissionFilters, month: v })}
             options={[
               { value: '', label: 'Todos' },
-              ...Array.from(new Set(commissions.map(c => c.expected_payment_date.slice(0, 7))))
+              ...Array.from(new Set(Object.values(commissionTotals).map(t => t.month).filter(Boolean)))
                 .sort()
                 .reverse()
-                .map(m => ({ value: m, label: format(parseISO(m + '-01'), 'MMM/yyyy', { locale: ptBR }) }))
+                .map(m => ({ value: m, label: formatCommissionDate(m, 'MMM/yyyy') }))
             ]}
           />
         </div>
@@ -803,7 +812,7 @@ export function DrakkarCRM() {
                       {commission.commission_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="table-cell hidden xl:table-cell text-center tabular-nums text-zinc-400">
-                      {format(parseISO(commission.expected_payment_date), 'dd/MM/yyyy', { locale: ptBR })}
+                      {formatCommissionDate(commission.expected_payment_date)}
                     </td>
                     <td className="table-cell"><Badge>{commission.status}</Badge></td>
                     <td className="table-cell">
@@ -998,7 +1007,7 @@ export function DrakkarCRM() {
                 {launchToFinanceFormData.originalAmount.toLocaleString('pt-BR', { style: 'currency', currency: launchToFinanceFormData.originalCurrency, minimumFractionDigits: 2 })}
               </p>
               <p className="text-xs text-zinc-500 mt-1">
-                Data prevista: {format(parseISO(launchToFinanceFormData.expected_payment_date), 'dd/MM/yyyy', { locale: ptBR })}
+                Data prevista: {formatCommissionDate(launchToFinance?.expected_payment_date)}
               </p>
             </div>
           </FormSection>
