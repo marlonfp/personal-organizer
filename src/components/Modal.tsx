@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -24,6 +24,12 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
   const contentRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -32,14 +38,16 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
     document.body.style.overflow = 'hidden';
 
     // Focus the first focusable element in the MODAL BODY (not header)
-    const focusable = bodyRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    setTimeout(() => focusable?.focus(), 0);
+    const focusTimer = setTimeout(() => {
+      const focusable = bodyRef.current?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      focusable?.focus();
+    }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
       // Trap focus within modal body
       if (e.key === 'Tab' && bodyRef.current) {
@@ -61,11 +69,12 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
       previousActiveElement.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -78,20 +87,20 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
       }}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
     >
       <div
         ref={contentRef}
-        className={`${sizes[size]} w-full zinc-900 border-t sm:border border-zinc-800 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden animate-in fade-in-100 slide-in-from-bottom-4 sm:slide-in-from-bottom-10 duration-200`}
+        className={`${sizes[size]} w-full bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden animate-in fade-in-100 slide-in-from-bottom-4 sm:slide-in-from-bottom-10 duration-200`}
       >
-        <div className="flex items-center justify-between px-4 py-4 sm:py-3 border-b border-zinc-800/50">
-          <h2 id="modal-title" className="text-base font-semibold text-zinc-100">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:py-3 border-b border-zinc-800/50">
+          <h2 id={titleId} className="text-base font-semibold text-zinc-100 truncate">{title}</h2>
           {showCloseButton && (
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
+              className="p-2 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition-colors flex-shrink-0"
               aria-label="Fechar"
-              tabIndex={-1}
             >
               <X className="w-5 h-5" />
             </button>

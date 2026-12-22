@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface DrawerProps {
@@ -14,9 +14,9 @@ interface DrawerProps {
 }
 
 const sizes = {
-  md: 'w-96',
-  lg: 'w-[480px]',
-  xl: 'w-[640px]',
+  md: 'sm:w-96',
+  lg: 'sm:w-[480px]',
+  xl: 'sm:w-[640px]',
 };
 
 export function Drawer({
@@ -28,11 +28,14 @@ export function Drawer({
   showCloseButton = true,
   position = 'right',
 }: DrawerProps) {
-  const desktopPanelRef = useRef<HTMLDivElement>(null);
-  const mobilePanelRef = useRef<HTMLDivElement>(null);
-  const desktopBodyRef = useRef<HTMLDivElement>(null);
-  const mobileBodyRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,98 +44,66 @@ export function Drawer({
     document.body.style.overflow = 'hidden';
 
     // Focus first focusable element in the BODY (not header)
-    const focusDesktop = desktopBodyRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const focusMobile = mobileBodyRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    setTimeout(() => {
-      focusDesktop?.focus();
-      focusMobile?.focus();
+    const focusTimer = setTimeout(() => {
+      const focusable = bodyRef.current?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      focusable?.focus();
     }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
       previousActiveElement.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 pointer-events-none"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm pointer-events-auto animate-in fade-in-100 duration-150" />
+    <div className="fixed inset-0 z-50">
       <div
-        ref={desktopPanelRef}
-        className={`fixed inset-y-0 ${position === 'right' ? 'right-0' : 'left-0'} pointer-events-auto z-50 flex flex-col overflow-hidden animate-in duration-200
-          hidden sm:block
-          ${position === 'right' ? 'slide-in-from-right-full' : 'slide-in-from-left-full'}
+        className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm animate-in fade-in-100 duration-150"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        className={`fixed z-50 flex flex-col bg-zinc-900 shadow-2xl overflow-hidden animate-in duration-200
+          inset-x-0 bottom-0 max-h-[85vh] w-full max-w-full rounded-t-2xl border-t border-zinc-800 slide-in-from-bottom-4
+          sm:inset-y-0 sm:bottom-auto sm:h-full sm:max-h-none sm:rounded-none sm:border-t-0
+          ${position === 'right'
+            ? 'sm:left-auto sm:right-0 sm:border-l sm:slide-in-from-right-full'
+            : 'sm:right-auto sm:left-0 sm:border-r sm:slide-in-from-left-full'}
+          ${sizes[size]}
         `}
-        style={{ width: sizes[size] }}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="drawer-title"
+        aria-labelledby={titleId}
       >
-        <div className="flex items-center justify-between px-4 py-4 sm:py-3 border-b border-zinc-800/50 flex-shrink-0">
-          <h2 id="drawer-title" className="text-base font-semibold text-zinc-100">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:py-3 border-b border-zinc-800/50 bg-zinc-900 flex-shrink-0">
+          <h2 id={titleId} className="text-base font-semibold text-zinc-100 truncate">{title}</h2>
           {showCloseButton && (
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
+              className="p-2 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition-colors flex-shrink-0"
               aria-label="Fechar"
-              tabIndex={-1}
             >
               <X className="w-5 h-5" />
             </button>
           )}
         </div>
         <div
-          ref={desktopBodyRef}
-          className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin"
-        >
-          {children}
-        </div>
-      </div>
-
-      {/* Mobile Bottom Sheet */}
-      <div
-        ref={mobilePanelRef}
-        className={`fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden animate-in duration-200 slide-in-from-bottom-4 sm:hidden`}
-        style={{ maxHeight: '85vh' }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="drawer-title"
-      >
-        <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800/50 flex-shrink-0 bg-zinc-900 sticky top-0 z-10">
-          <h2 id="drawer-title" className="text-base font-semibold text-zinc-100">{title}</h2>
-          {showCloseButton && (
-            <button
-              onClick={onClose}
-              className="p-2 text-zinc-500 hover:text-zinc-300 rounded-full hover:bg-zinc-800 transition-colors"
-              aria-label="Fechar"
-              tabIndex={-1}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-        <div
-          ref={mobileBodyRef}
-          className="flex-1 overflow-y-auto p-4 bg-zinc-900 scrollbar-thin"
+          ref={bodyRef}
+          className="flex-1 overflow-y-auto p-4 sm:p-6 bg-zinc-900 scrollbar-thin"
         >
           {children}
         </div>

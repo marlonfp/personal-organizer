@@ -178,12 +178,12 @@ export function SaasIdeas() {
 
   useEffect(() => {
     if (!user) return;
-    loadAllData();
+    loadAllData(true);
   }, [user]);
 
-  const loadAllData = async () => {
+  const loadAllData = async (showLoading = false) => {
     if (!user) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     try {
       const userId = user.id;
       const [{ data: projectsData }, { data: tasksData }, { data: ideasData }] = await Promise.all([
@@ -198,7 +198,7 @@ export function SaasIdeas() {
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -233,6 +233,8 @@ export function SaasIdeas() {
     if (!user) return;
     const { error } = await supabase.from('saas_tasks').insert({
       ...data,
+      due_date: data.due_date || null,
+      notes: data.notes || null,
       user_id: user.id,
       is_done: false,
     } as any);
@@ -266,6 +268,8 @@ export function SaasIdeas() {
     if (!user) return;
     const { error } = await supabase.from('saas_tasks').insert({
       ...data,
+      due_date: data.due_date || null,
+      notes: data.notes || null,
       user_id: user.id,
       is_done: false,
     } as any);
@@ -1101,7 +1105,7 @@ function ProjectTasksTable({
         <div className="elevated overflow-hidden flex-1 min-h-0">
           <div className="overflow-x-auto overflow-y-auto h-full">
             <table className="w-full text-left">
-              <thead className="sticky top-0 zinc-900 border-b border-zinc-800">
+              <thead className="sticky top-0 bg-zinc-900 border-b border-zinc-800">
                 <tr>
                   <th className="table-header w-8"></th>
                   <th className="table-header cursor-pointer hover:text-zinc-300" onClick={() => handleSort('title')}>
