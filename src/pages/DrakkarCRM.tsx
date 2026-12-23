@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { DrakkarDeal, DrakkarCommission, DrakkarDealContact } from '../types';
@@ -7,7 +7,8 @@ import {
   Anchor, DollarSign, GripVertical,
   ArrowUpDown, CreditCard, CheckCircle2,
   FileText, Send, XCircle,
-  User, Mail, Phone, Link
+  User, Mail, Phone, Link,
+  Search, X
 } from 'lucide-react';
 import { format, isValid, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -128,6 +129,13 @@ function commissionMonth(value: string | null | undefined) {
   return value && isValid(parseISO(value)) ? value.slice(0, 7) : '';
 }
 
+function normalizeSearchText(value: string | null | undefined) {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   const baseClasses = 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border';
   const statusColors: Record<string, string> = {
@@ -148,6 +156,14 @@ function Badge({ children, className = '' }: { children: React.ReactNode; classN
     </span>
   );
 }
+
+const STAGE_CARD_STYLES: Record<DrakkarDeal['stage'], string> = {
+  lead: 'bg-zinc-900 border-zinc-700/70 hover:border-zinc-500/70',
+  proposta: 'bg-blue-500/10 border-blue-500/30 hover:border-blue-400/50',
+  negociacao: 'bg-amber-500/10 border-amber-500/30 hover:border-amber-400/50',
+  pedido_fechado: 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400/50',
+  perdido: 'bg-rose-500/10 border-rose-500/30 hover:border-rose-400/50',
+};
 
 // Sortable Deal Card - moved outside DrakkarCRM to avoid hook issues
 interface SortableDealCardProps {
@@ -176,7 +192,7 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`elevated p-3.5 transition-colors hover:border-zinc-950-800 drag-item ${isDragging ? 'shadow-2xl shadow-black/80 scale-[1.02] border-indigo-500/50' : ''}`}
+      className={`border rounded-xl shadow-xl p-3.5 transition-colors drag-item ${STAGE_CARD_STYLES[deal.stage] || STAGE_CARD_STYLES.lead} ${isDragging ? 'shadow-2xl shadow-black/80 scale-[1.02] ring-1 ring-indigo-500/50' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
@@ -249,6 +265,37 @@ export function DrakkarCRM() {
   });
   const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
   const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
+  const [dealSearch, setDealSearch] = useState('');
+
+  const normalizedDealSearch = normalizeSearchText(dealSearch.trim());
+
+  const filteredDeals = useMemo(() => {
+    if (!normalizedDealSearch) return deals;
+
+    return deals.filter((deal) => {
+      const stageLabel = STAGES.find((s) => s.value === deal.stage)?.label || '';
+      const searchableFields = [
+        deal.client_name,
+        deal.country_region,
+        deal.boat_model,
+        deal.notes,
+        deal.currency,
+        deal.deal_value !== null ? String(deal.deal_value) : '',
+        stageLabel,
+      ];
+
+      return searchableFields.some((field) =>
+        normalizeSearchText(field).includes(normalizedDealSearch)
+      );
+    });
+  }, [deals, normalizedDealSearch]);
+
+  const dealsByStage = useMemo(() => {
+    return STAGES.reduce((acc, stage) => {
+      acc[stage.value] = filteredDeals.filter(d => d.stage === stage.value);
+      return acc;
+    }, {} as Record<string, DrakkarDeal[]>);
+  }, [filteredDeals]);
 
   // Persistence hooks
   const dealStorageKey = createFormStorageKey('drakkar', 'deal');
@@ -543,12 +590,6 @@ export function DrakkarCRM() {
   };
 
 
-  // Grouped deals by stage
-  const dealsByStage = STAGES.reduce((acc, stage) => {
-    acc[stage.value] = deals.filter(d => d.stage === stage.value);
-    return acc;
-  }, {} as Record<string, DrakkarDeal[]>);
-
   // Commission totals by currency and month
   const commissionTotals = commissions.reduce((acc, c) => {
     const month = commissionMonth(c.expected_payment_date); // YYYY-MM
@@ -593,6 +634,41 @@ export function DrakkarCRM() {
         </button>
       </header>
 
+      {/* Deal Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={dealSearch}
+            onChange={(e) => setDealSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && dealSearch) {
+                setDealSearch('');
+              }
+            }}
+            placeholder="Pesquisar cards em todas as etapas..."
+            aria-label="Pesquisar cards em todas as etapas"
+            className="input pl-10 pr-10"
+          />
+          {dealSearch && (
+            <button
+              type="button"
+              onClick={() => setDealSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors"
+              aria-label="Limpar pesquisa"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {normalizedDealSearch && (
+          <p className="text-xs text-zinc-400 tabular-nums">
+            {filteredDeals.length} {filteredDeals.length === 1 ? 'card encontrado' : 'cards encontrados'} de {deals.length}
+          </p>
+        )}
+      </div>
+
       {/* Kanban Funnel */}
       <DndContext
         sensors={sensors}
@@ -610,14 +686,7 @@ export function DrakkarCRM() {
                 <span className="text-xs text-zinc-500 tabular-nums">{dealsByStage[stage.value]?.length || 0}</span>
               </div>
               <div
-                className={`min-h-[400px] rounded-md p-2 space-y-3 ${
-                  stage.value === 'lead' ? 'bg-zinc-800/30' :
-                  stage.value === 'proposta' ? 'bg-blue-500/10 border border-blue-500/20' :
-                  stage.value === 'negociacao' ? 'bg-amber-500/10 border border-amber-500/20' :
-                  stage.value === 'pedido_fechado' ? 'bg-emerald-500/10 border border-emerald-500/20' :
-                  stage.value === 'perdido' ? 'bg-rose-500/10 border border-rose-500/20' :
-                  'bg-zinc-800/30'
-                }`}
+                className="min-h-[400px] rounded-md p-2 space-y-3 bg-zinc-900/40 border border-zinc-800/60"
                 role="list"
                 aria-label={`Coluna ${stage.label}`}
               >
@@ -630,7 +699,9 @@ export function DrakkarCRM() {
                   />
                 ))}
                 {dealsByStage[stage.value]?.length === 0 && (
-                  <p className="text-xs text-zinc-500 text-center py-8">Arraste negócios para cá</p>
+                  <p className="text-xs text-zinc-500 text-center py-8">
+                    {normalizedDealSearch ? 'Nenhum card encontrado' : 'Arraste negócios para cá'}
+                  </p>
                 )}
               </div>
             </div>
