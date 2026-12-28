@@ -667,6 +667,14 @@ export function DrakkarCRM() {
         </button>
       </header>
 
+      {/* World Heatmap */}
+      <WorldHeatmap
+        deals={searchFilteredDeals}
+        selectedCountryCode={selectedCountryCode}
+        onSelectCountry={setSelectedCountryCode}
+        isFilteredBySearch={Boolean(normalizedDealSearch)}
+      />
+
       {/* Deal Search */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="relative flex-1 max-w-md">
@@ -701,14 +709,6 @@ export function DrakkarCRM() {
           </p>
         )}
       </div>
-
-      {/* World Heatmap */}
-      <WorldHeatmap
-        deals={searchFilteredDeals}
-        selectedCountryCode={selectedCountryCode}
-        onSelectCountry={setSelectedCountryCode}
-        isFilteredBySearch={Boolean(normalizedDealSearch)}
-      />
 
       {/* Kanban Funnel */}
       <DndContext
