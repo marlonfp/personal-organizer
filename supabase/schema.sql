@@ -256,6 +256,50 @@ CREATE POLICY "Users can manage own drakkar_deal_contacts" ON public.drakkar_dea
     FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- ============================================
+-- 4.1 STORAGE BUCKET PARA GED (ged-documents)
+-- ============================================
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('ged-documents', 'ged-documents', false, 52428800)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Users can upload own ged-documents" ON storage.objects;
+CREATE POLICY "Users can upload own ged-documents" ON storage.objects
+    FOR INSERT TO authenticated
+    WITH CHECK (
+        bucket_id = 'ged-documents'
+        AND (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+
+DROP POLICY IF EXISTS "Users can view own ged-documents" ON storage.objects;
+CREATE POLICY "Users can view own ged-documents" ON storage.objects
+    FOR SELECT TO authenticated
+    USING (
+        bucket_id = 'ged-documents'
+        AND (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+
+DROP POLICY IF EXISTS "Users can update own ged-documents" ON storage.objects;
+CREATE POLICY "Users can update own ged-documents" ON storage.objects
+    FOR UPDATE TO authenticated
+    USING (
+        bucket_id = 'ged-documents'
+        AND (storage.foldername(name))[1] = (select auth.uid())::text
+    )
+    WITH CHECK (
+        bucket_id = 'ged-documents'
+        AND (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+
+DROP POLICY IF EXISTS "Users can delete own ged-documents" ON storage.objects;
+CREATE POLICY "Users can delete own ged-documents" ON storage.objects
+    FOR DELETE TO authenticated
+    USING (
+        bucket_id = 'ged-documents'
+        AND (storage.foldername(name))[1] = (select auth.uid())::text
+    );
+
+-- ============================================
 -- 5. CONFIGURAÇÕES DE AUTENTICAÇÃO (MANUAL)
 -- ============================================
 
