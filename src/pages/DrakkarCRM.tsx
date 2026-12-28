@@ -8,7 +8,7 @@ import {
   ArrowUpDown, CreditCard, CheckCircle2,
   FileText, Send, XCircle,
   User, Mail, Phone, Link,
-  Search, X
+  Search, X, Globe
 } from 'lucide-react';
 import { format, isValid, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -31,6 +31,9 @@ import { DatePicker } from '../components/DatePicker';
 import { Modal } from '../components/Modal';
 import { FormField } from '../components/FormField';
 import { FormSection, FormGrid, FormActions } from '../components/FormSection';
+import { CountrySelect } from '../components/CountrySelect';
+import { WorldHeatmap } from '../components/WorldHeatmap';
+import { getCountryFlag, resolveCountry } from '../data/countries';
 import { useFormPersistence, createFormStorageKey } from '../hooks/useFormPersistence';
 
 const STAGES = [
@@ -200,9 +203,26 @@ function SortableDealCard({ deal, onEdit, onDelete }: SortableDealCardProps) {
             <h3 className="font-medium text-zinc-100 truncate">{deal.client_name}</h3>
             <Badge>{deal.boat_model}</Badge>
           </div>
-          {deal.country_region && (
-            <p className="text-xs text-zinc-500 mb-1">{deal.country_region}</p>
-          )}
+          {deal.country_region && (() => {
+            const country = resolveCountry(deal.country_region);
+            return (
+              <p className="text-xs text-zinc-400 mb-1 flex items-center gap-1.5 min-w-0">
+                {country ? (
+                  <>
+                    <span className="text-sm leading-none flex-shrink-0" aria-hidden="true">
+                      {getCountryFlag(country.code)}
+                    </span>
+                    <span className="truncate">{country.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <Globe className="w-3 h-3 text-zinc-500 flex-shrink-0" />
+                    <span className="truncate">{deal.country_region}</span>
+                  </>
+                )}
+              </p>
+            );
+          })()}
           {deal.notes && (
             <p className="text-xs text-zinc-400 line-clamp-2 mb-2">{deal.notes}</p>
           )}
@@ -266,17 +286,22 @@ export function DrakkarCRM() {
   const [leadContacts, setLeadContacts] = useState<DrakkarDealContact[]>([]);
   const [contactForm, setContactForm] = useState<{ contact: DrakkarDealContact | null; dealId: string } | null>(null);
   const [dealSearch, setDealSearch] = useState('');
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null);
 
   const normalizedDealSearch = normalizeSearchText(dealSearch.trim());
 
-  const filteredDeals = useMemo(() => {
+  const searchFilteredDeals = useMemo(() => {
     if (!normalizedDealSearch) return deals;
 
     return deals.filter((deal) => {
       const stageLabel = STAGES.find((s) => s.value === deal.stage)?.label || '';
+      const resolved = resolveCountry(deal.country_region);
       const searchableFields = [
         deal.client_name,
         deal.country_region,
+        resolved?.name,
+        resolved?.en,
+        resolved?.code,
         deal.boat_model,
         deal.notes,
         deal.currency,
@@ -289,6 +314,13 @@ export function DrakkarCRM() {
       );
     });
   }, [deals, normalizedDealSearch]);
+
+  const filteredDeals = useMemo(() => {
+    if (!selectedCountryCode) return searchFilteredDeals;
+    return searchFilteredDeals.filter(
+      (deal) => resolveCountry(deal.country_region)?.code === selectedCountryCode
+    );
+  }, [searchFilteredDeals, selectedCountryCode]);
 
   const dealsByStage = useMemo(() => {
     return STAGES.reduce((acc, stage) => {
@@ -408,9 +440,10 @@ export function DrakkarCRM() {
   const openDealModal = (deal?: DrakkarDeal | null) => {
     if (deal && deal.id) {
       resetDealForm();
+      const resolvedCountry = resolveCountry(deal.country_region);
       Object.entries({
         client_name: deal.client_name || '',
-        country_region: deal.country_region || '',
+        country_region: resolvedCountry ? resolvedCountry.name : (deal.country_region || ''),
         boat_model: deal.boat_model || '190',
         stage: deal.stage || 'lead',
         deal_value: deal.deal_value?.toString() || '',
@@ -662,12 +695,20 @@ export function DrakkarCRM() {
             </button>
           )}
         </div>
-        {normalizedDealSearch && (
+        {(normalizedDealSearch || selectedCountryCode) && (
           <p className="text-xs text-zinc-400 tabular-nums">
             {filteredDeals.length} {filteredDeals.length === 1 ? 'card encontrado' : 'cards encontrados'} de {deals.length}
           </p>
         )}
       </div>
+
+      {/* World Heatmap */}
+      <WorldHeatmap
+        deals={searchFilteredDeals}
+        selectedCountryCode={selectedCountryCode}
+        onSelectCountry={setSelectedCountryCode}
+        isFilteredBySearch={Boolean(normalizedDealSearch)}
+      />
 
       {/* Kanban Funnel */}
       <DndContext
@@ -700,7 +741,7 @@ export function DrakkarCRM() {
                 ))}
                 {dealsByStage[stage.value]?.length === 0 && (
                   <p className="text-xs text-zinc-500 text-center py-8">
-                    {normalizedDealSearch ? 'Nenhum card encontrado' : 'Arraste negócios para cá'}
+                    {normalizedDealSearch || selectedCountryCode ? 'Nenhum card encontrado' : 'Arraste negócios para cá'}
                   </p>
                 )}
               </div>
@@ -932,11 +973,12 @@ export function DrakkarCRM() {
               onChange={(v: string) => updateDealField('client_name', v)}
               required
             />
-            <FormField
-              label="País/Região"
+            <CountrySelect
+              label="País"
               value={dealFormData.country_region}
               onChange={(v: string) => updateDealField('country_region', v)}
-              placeholder="Ex: Brasil, EUA, Europa"
+              placeholder="Selecione um país..."
+              hint="Usado no mapa mundi heatmap de cards por país."
             />
           </FormSection>
 
