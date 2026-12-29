@@ -5,7 +5,7 @@ import {
   TrendingUp, Target, DollarSign,
   ArrowUpRight, ChevronRight, Anchor
 } from 'lucide-react';
-import { format, endOfMonth, addMonths, isBefore, isAfter, parseISO, addDays, startOfDay } from 'date-fns';
+import { format, endOfMonth, addMonths, isBefore, isAfter, parseISO, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface LucideIconProps {
@@ -15,7 +15,8 @@ interface LucideIconProps {
 }
 
 interface UpcomingTask {
-  date: string;
+  id: string;
+  date: string | null;
   label: string;
   projectName?: string;
   priority?: string;
@@ -53,7 +54,7 @@ function KPICard({ label, value, icon: Icon, trend, trendLabel, color = 'text-zi
 }
 
 function UpcomingItem({ date, label, amount, type, href, projectName, priority, category }: {
-  date: string;
+  date: string | null;
   label: string;
   amount?: number;
   type: 'saas' | 'drakkar' | 'financeiro';
@@ -68,6 +69,11 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
     financeiro: DollarSign,
   };
   const Icon = icons[type];
+
+  const parsedDate = date ? parseISO(date) : null;
+  const formattedDate = parsedDate && isValid(parsedDate)
+    ? format(parsedDate, 'dd/MM', { locale: ptBR })
+    : 'Sem data';
 
   const priorityColors = {
     alta: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
@@ -86,7 +92,7 @@ function UpcomingItem({ date, label, amount, type, href, projectName, priority, 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-zinc-100 truncate">{label}</p>
         <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1 flex-wrap">
-          <span className="whitespace-nowrap">{format(parseISO(date), 'dd/MM', { locale: ptBR })}</span>
+          <span className="whitespace-nowrap">{formattedDate}</span>
           {projectName && <span className="text-zinc-600">·</span>}
           {projectName && <span className="truncate max-w-[120px]">{projectName}</span>}
           {priority && (
@@ -138,34 +144,45 @@ export function Dashboard() {
     setLoading(true);
     try {
       const today = new Date();
-      const fiveDaysLater = addDays(today, 5);
       const sixtyDaysLater = addMonths(today, 2);
       const userId = user.id;
 
       // SaaS Projects & Tasks
       const [{ data: projects }, { data: tasks }] = await Promise.all([
-        supabase.from('saas_projects').select('id, name, mrr_target').eq('user_id', userId).neq('status', 'pausado'),
+        supabase.from('saas_projects').select('id, name, mrr_target, status').eq('user_id', userId),
         supabase.from('saas_tasks').select('id, title, project_id, due_date, is_done, category, priority').eq('user_id', userId).eq('is_done', false),
       ]);
 
-      const mrrTarget = projects?.reduce((sum, p) => sum + (p.mrr_target || 0), 0) || 0;
+      const mrrTarget = projects
+        ?.filter(p => p.status !== 'pausado')
+        .reduce((sum, p) => sum + (p.mrr_target || 0), 0) || 0;
       const pendingTasks = tasks?.length || 0;
 
       // Create project name map
       const projectMap = new Map(projects?.map(p => [p.id, p.name]) || []);
 
-      // Upcoming SaaS tasks (next 5 days) - show top 5
-      const upcomingSaaS: UpcomingTask[] = tasks
-        ?.filter(t => t.due_date && isBefore(parseISO(t.due_date), fiveDaysLater) && !isBefore(parseISO(t.due_date), startOfDay(today)))
-        .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
-        .slice(0, 5)
+      // All pending SaaS tasks ordered by due date (earliest/overdue first, undated last)
+      const upcomingSaaS: UpcomingTask[] = (tasks || [])
+        .slice()
+        .sort((a, b) => {
+          const aDate = a.due_date ? parseISO(a.due_date) : null;
+          const bDate = b.due_date ? parseISO(b.due_date) : null;
+          const aValid = aDate !== null && isValid(aDate);
+          const bValid = bDate !== null && isValid(bDate);
+
+          if (aValid && bValid) return aDate.getTime() - bDate.getTime();
+          if (aValid) return -1;
+          if (bValid) return 1;
+          return a.title.localeCompare(b.title, 'pt-BR');
+        })
         .map(t => ({
-          date: t.due_date!,
+          id: t.id,
+          date: t.due_date,
           label: t.title,
           projectName: projectMap.get(t.project_id),
           priority: t.priority,
           category: t.category,
-        })) || [];
+        }));
 
       // Drakkar Active Pipeline
       const { data: activeDeals } = await supabase
@@ -353,11 +370,11 @@ export function Dashboard() {
           </div>
           <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
             {upcoming.saas.length > 0 ? (
-              upcoming.saas.map((item, i) => (
-                <UpcomingItem key={i} {...item} type="saas" href="/saas" />
+              upcoming.saas.map((item) => (
+                <UpcomingItem key={item.id} {...item} type="saas" href="/saas" />
               ))
             ) : (
-              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma tarefa agendada</p>
+              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma tarefa pendente</p>
             )}
           </div>
         </div>
