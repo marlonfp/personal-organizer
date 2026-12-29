@@ -7,9 +7,9 @@ import {
   X,
   Star, Zap, Clock,
   List, Lightbulb, FolderKanban, CheckCircle2,
-  Save
+  Save, Search
 } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { DatePicker } from '../components/DatePicker';
 import { Modal } from '../components/Modal';
@@ -136,6 +136,7 @@ export function SaasIdeas() {
 
   // Filters
   const [taskFilters, setTaskFilters] = useState({
+    search: '',
     projectId: '',
     category: '',
     priority: '',
@@ -327,11 +328,19 @@ export function SaasIdeas() {
 
   const getProjectTasks = (projectId: string) => tasks.filter(t => t.project_id === projectId);
 
+  const normalizedSearch = taskFilters.search.trim().toLowerCase();
   const filteredTasks = tasks.filter(t => {
     if (taskFilters.projectId && t.project_id !== taskFilters.projectId) return false;
     if (taskFilters.category && t.category !== taskFilters.category) return false;
     if (taskFilters.priority && t.priority !== taskFilters.priority) return false;
     if (taskFilters.isDone !== '' && t.is_done !== (taskFilters.isDone === 'true')) return false;
+    if (normalizedSearch) {
+      const projectName = projects.find(p => p.id === t.project_id)?.name || '';
+      const haystack = [t.title, t.notes || '', projectName, t.category, t.priority]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(normalizedSearch)) return false;
+    }
     return true;
   });
 
@@ -514,13 +523,25 @@ export function SaasIdeas() {
 
       {/* Tab Content */}
       {activeTab === 'projects' && (
-        <ProjectKanban
-          projects={projects}
-          getProjectProgress={getProjectProgress}
-          getProjectTasks={getProjectTasks}
-          onOpenDrawer={openProjectDrawer}
-          onOpenTaskTable={setProjectTaskTable}
-        />
+        <div className="space-y-6">
+          <ProjectKanban
+            projects={projects}
+            getProjectProgress={getProjectProgress}
+            getProjectTasks={getProjectTasks}
+            onOpenDrawer={openProjectDrawer}
+            onOpenTaskTable={setProjectTaskTable}
+          />
+          <AllTasksTable
+            tasks={filteredTasks}
+            totalCount={tasks.length}
+            projects={projects}
+            filters={taskFilters}
+            setFilters={setTaskFilters}
+            onUpdate={handleUpdateTask}
+            onDelete={setConfirmDelete}
+            onOpenModal={openTaskModal}
+          />
+        </div>
       )}
 
       {activeTab === 'tasks' && (
@@ -1178,6 +1199,248 @@ function ProjectTasksTable({
   );
 }
 
+// All Tasks Table Component (shown below Kanban columns)
+function AllTasksTable({
+  tasks,
+  totalCount,
+  projects,
+  filters,
+  setFilters,
+  onUpdate,
+  onDelete,
+  onOpenModal,
+}: {
+  tasks: SaasTask[];
+  totalCount: number;
+  projects: SaasProject[];
+  filters: { search: string; projectId: string; category: string; priority: string; isDone: string };
+  setFilters: React.Dispatch<React.SetStateAction<{ search: string; projectId: string; category: string; priority: string; isDone: string }>>;
+  onUpdate: (id: string, data: Partial<SaasTask>) => void;
+  onDelete: (item: { type: string; id: string; name: string }) => void;
+  onOpenModal: (task: SaasTask | null) => void;
+}) {
+  const [sortConfig, setSortConfig] = useState<{
+    key: 'title' | 'project' | 'category' | 'priority' | 'due_date';
+    direction: 'asc' | 'desc';
+  }>({ key: 'due_date', direction: 'asc' });
+
+  const projectMap = new Map(projects.map(p => [p.id, p.name]));
+
+  const handleSort = (key: 'title' | 'project' | 'category' | 'priority' | 'due_date') => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
+    }));
+  };
+
+  const sortedTasks = [...tasks].sort((a, b) => {
+    if (sortConfig.key === 'due_date') {
+      const aDate = a.due_date ? parseISO(a.due_date) : null;
+      const bDate = b.due_date ? parseISO(b.due_date) : null;
+      const aValid = aDate !== null && isValid(aDate);
+      const bValid = bDate !== null && isValid(bDate);
+
+      if (aValid && bValid) {
+        const diff = aDate.getTime() - bDate.getTime();
+        return sortConfig.direction === 'asc' ? diff : -diff;
+      }
+      if (aValid) return -1;
+      if (bValid) return 1;
+      return a.title.localeCompare(b.title, 'pt-BR');
+    }
+
+    const aVal = sortConfig.key === 'project'
+      ? (projectMap.get(a.project_id) || '')
+      : (a[sortConfig.key] || '');
+    const bVal = sortConfig.key === 'project'
+      ? (projectMap.get(b.project_id) || '')
+      : (b[sortConfig.key] || '');
+    const comparison = String(aVal).localeCompare(String(bVal), 'pt-BR');
+    return sortConfig.direction === 'asc' ? comparison : -comparison;
+  });
+
+  const hasActiveFilters = Object.values(filters).some(v => v.trim() !== '');
+  const renderSortIndicator = (key: typeof sortConfig.key) =>
+    sortConfig.key === key ? (sortConfig.direction === 'asc' ? ' ↑' : ' ↓') : '';
+
+  return (
+    <div className="elevated space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-100">Todas as Atividades</h2>
+          <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
+            {sortedTasks.length === totalCount
+              ? `${totalCount} ${totalCount === 1 ? 'atividade' : 'atividades'}`
+              : `${sortedTasks.length} de ${totalCount} atividades`}
+          </p>
+        </div>
+        <button onClick={() => onOpenModal(null)} className="btn-primary text-xs self-start sm:self-auto whitespace-nowrap">
+          <Plus className="w-3 h-3" />
+          Nova Tarefa
+        </button>
+      </div>
+
+      {/* Search & Filters */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div className="sm:col-span-2 lg:col-span-2">
+          <FormField
+            label="Buscar"
+            id="saas-tasks-search"
+            type="text"
+            value={filters.search}
+            onChange={(v: string) => setFilters(prev => ({ ...prev, search: v }))}
+            placeholder="Título, observação, projeto..."
+            leftIcon={<Search className="w-4 h-4" strokeWidth={1.75} />}
+          />
+        </div>
+        <FormField
+          label="Projeto"
+          id="saas-tasks-filter-project"
+          type="select"
+          value={filters.projectId}
+          onChange={(v: string) => setFilters(prev => ({ ...prev, projectId: v }))}
+          options={[{ value: '', label: 'Todos' }, ...projects.map(p => ({ value: p.id, label: p.name }))]}
+        />
+        <FormField
+          label="Categoria"
+          id="saas-tasks-filter-category"
+          type="select"
+          value={filters.category}
+          onChange={(v: string) => setFilters(prev => ({ ...prev, category: v }))}
+          options={[{ value: '', label: 'Todas' }, ...TASK_CATEGORIES.map(c => ({ value: c, label: c }))]}
+        />
+        <FormField
+          label="Prioridade"
+          id="saas-tasks-filter-priority"
+          type="select"
+          value={filters.priority}
+          onChange={(v: string) => setFilters(prev => ({ ...prev, priority: v }))}
+          options={[{ value: '', label: 'Todas' }, ...TASK_PRIORITIES.map(p => ({ value: p, label: p }))]}
+        />
+        <div className="flex gap-2 items-end">
+          <div className="flex-1 min-w-0">
+            <FormField
+              label="Status"
+              id="saas-tasks-filter-status"
+              type="select"
+              value={filters.isDone}
+              onChange={(v: string) => setFilters(prev => ({ ...prev, isDone: v }))}
+              options={[
+                { value: '', label: 'Todos' },
+                { value: 'false', label: 'Pendentes' },
+                { value: 'true', label: 'Concluídas' },
+              ]}
+            />
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => setFilters({ search: '', projectId: '', category: '', priority: '', isDone: '' })}
+              className="btn-secondary min-h-[44px] whitespace-nowrap"
+              title="Limpar filtros"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-zinc-800">
+              <th className="table-header w-8"></th>
+              <th className="table-header cursor-pointer hover:text-zinc-300" onClick={() => handleSort('title')}>
+                Atividade{renderSortIndicator('title')}
+              </th>
+              <th className="table-header hidden md:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('project')}>
+                Projeto{renderSortIndicator('project')}
+              </th>
+              <th className="table-header hidden lg:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('category')}>
+                Categoria{renderSortIndicator('category')}
+              </th>
+              <th className="table-header hidden lg:table-cell cursor-pointer hover:text-zinc-300" onClick={() => handleSort('priority')}>
+                Prioridade{renderSortIndicator('priority')}
+              </th>
+              <th className="table-header cursor-pointer hover:text-zinc-300 whitespace-nowrap" onClick={() => handleSort('due_date')}>
+                Vencimento{renderSortIndicator('due_date')}
+              </th>
+              <th className="table-header w-24">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedTasks.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-zinc-500 text-sm">
+                  {hasActiveFilters ? 'Nenhuma atividade encontrada para os filtros aplicados' : 'Nenhuma atividade cadastrada'}
+                </td>
+              </tr>
+            ) : (
+              sortedTasks.map(task => {
+                const parsedDate = task.due_date ? parseISO(task.due_date) : null;
+                const formattedDate = parsedDate && isValid(parsedDate)
+                  ? format(parsedDate, 'dd/MM/yyyy', { locale: ptBR })
+                  : 'Sem data';
+
+                return (
+                  <tr key={task.id} className="hover:bg-zinc-800/50 transition-colors border-b border-zinc-800/40 last:border-b-0">
+                    <td className="table-cell">
+                      <input
+                        type="checkbox"
+                        checked={task.is_done}
+                        onChange={() => onUpdate(task.id, { is_done: !task.is_done })}
+                        className="w-4 h-4 rounded border-zinc-700 text-zinc-100 focus:ring-zinc-500 bg-zinc-900"
+                        aria-label={task.is_done ? 'Marcar como pendente' : 'Marcar como concluída'}
+                      />
+                    </td>
+                    <td className="table-cell font-medium">
+                      <span className={task.is_done ? 'line-through text-zinc-500' : 'text-zinc-100'}>
+                        {task.title}
+                      </span>
+                      {task.notes && <p className="text-xs text-zinc-500 font-normal line-clamp-1 mt-0.5">{task.notes}</p>}
+                    </td>
+                    <td className="table-cell hidden md:table-cell text-zinc-400 text-sm">
+                      {projectMap.get(task.project_id) || '-'}
+                    </td>
+                    <td className="table-cell hidden lg:table-cell">
+                      <Badge>{task.category}</Badge>
+                    </td>
+                    <td className="table-cell hidden lg:table-cell">
+                      <Badge>{task.priority}</Badge>
+                    </td>
+                    <td className="table-cell text-sm tabular-nums text-zinc-400 whitespace-nowrap">
+                      {formattedDate}
+                    </td>
+                    <td className="table-cell">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => onOpenModal(task)}
+                          className="p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800"
+                          aria-label="Editar"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => onDelete({ type: 'task', id: task.id, name: task.title })}
+                          className="p-1 text-zinc-500 hover:text-rose-400 rounded hover:bg-zinc-800"
+                          aria-label="Excluir"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // Tasks View Component
 function TasksView({
   tasks,
@@ -1291,7 +1554,7 @@ function TasksView({
             options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Concluídas' }, { value: 'false', label: 'Pendentes' }]}
           />
           {Object.values(filters).some(v => v) && (
-            <button onClick={() => setFilters({ projectId: '', category: '', priority: '', isDone: '' })} className="btn-secondary self-end">
+            <button onClick={() => setFilters({ search: '', projectId: '', category: '', priority: '', isDone: '' })} className="btn-secondary self-end">
               <X className="w-3 h-3" />
               Limpar
             </button>

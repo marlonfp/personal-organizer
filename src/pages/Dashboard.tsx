@@ -322,6 +322,25 @@ export function Dashboard() {
 
       {/* Upcoming Sections */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Próximas Tarefas SaaS */}
+        <div className="card min-w-0">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h2 className="text-sm font-semibold text-zinc-100 truncate">Próximas Tarefas SaaS</h2>
+            <a href="/saas" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 whitespace-nowrap">
+              Ver todas <ChevronRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
+            {upcoming.saas.length > 0 ? (
+              upcoming.saas.map((item) => (
+                <UpcomingItem key={item.id} {...item} type="saas" href="/saas" />
+              ))
+            ) : (
+              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma tarefa pendente</p>
+            )}
+          </div>
+        </div>
+
         {/* Próximos Vencimentos Financeiros */}
         <div className="card min-w-0">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
@@ -356,25 +375,6 @@ export function Dashboard() {
               ))
             ) : (
               <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma comissão prevista</p>
-            )}
-          </div>
-        </div>
-
-        {/* Próximas Tarefas SaaS */}
-        <div className="card min-w-0">
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h2 className="text-sm font-semibold text-zinc-100 truncate">Próximas Tarefas SaaS</h2>
-            <a href="/saas" className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 whitespace-nowrap">
-              Ver todas <ChevronRight className="w-3 h-3" />
-            </a>
-          </div>
-          <div className="divide-y divide-zinc-800/60 space-y-0 min-w-0">
-            {upcoming.saas.length > 0 ? (
-              upcoming.saas.map((item) => (
-                <UpcomingItem key={item.id} {...item} type="saas" href="/saas" />
-              ))
-            ) : (
-              <p className="text-sm text-zinc-500 py-4 text-center">Nenhuma tarefa pendente</p>
             )}
           </div>
         </div>
